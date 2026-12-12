@@ -46,7 +46,7 @@
           "power_entity": "Leistungssensor",
           "power_threshold": "Schwellwert",
           "min_duration": "Mindestdauer",
-          "condition_entity": "Bedingung (optional)",
+          "condition_entity": "Bedingung (optional): Anwesenheit, Bewegung, Licht oder Schalter",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
@@ -61,7 +61,7 @@
         "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Mit einer **Bedingung** reagiert die Integration nur, solange z. B. die Kaffeemaschine eingeschaltet ist (Schalter des Zwischensteckers) – das spart Abrufe, wenn jemand die Küche ohne Kaffee betritt. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab.",
         "data": {
           "motion_entity": "Bewegungs-/Präsenzmelder",
-          "condition_entity": "Bedingung (optional)",
+          "condition_entity": "Bedingung (optional): Anwesenheit, Bewegung, Licht oder Schalter",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
@@ -78,12 +78,12 @@
       },
       "machine": {
         "title": "Zwischenstecker an der Kaffeemaschine",
-        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Kaffeemaschine** hängt.\n\n**So wird ein Bezug erkannt:** Eine Siebträgermaschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach – dann bleibt die Leistung eine Minute oder länger **ohne Unterbrechung** über dem Standby. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt.\n\n**Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s): Warmhalten = Impulse von 300–1.300 W für 10–30 s, danach ca. 2 W; nach einem Bezug durchgehend 160–1.300 W, morgens 1–4 Minuten, bei einer seit Stunden heißen Maschine nach einem Single nur etwa 45 s. Daraus die Vorschläge **100 W** und **40 s**. Die Mindestdauer muss länger sein als die längsten Warmhalte-Impulse und kürzer als das kürzeste Nachheizen. Prüfe den Verlauf deines Sensors in der Verlaufsansicht und passe die Werte an, wenn deine Maschine anders heizt.\n\n**Grenzen:** Das Aufheizen nach dem Einschalten sowie Milchschäumen oder Heißwasser lösen ebenfalls Abrufe aus. Mit einer **Bedingung** (z. B. Anwesenheitssensor in der Küche) lassen sich Abrufe beim automatischen Einschalten am Morgen vermeiden. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, ob jeder Bezug erkannt wird.",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Kaffeemaschine** hängt.\n\n**So wird ein Bezug erkannt:** Eine Siebträgermaschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach – dann bleibt die Leistung eine Minute oder länger **ohne Unterbrechung** über dem Standby. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt.\n\n**Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s): Warmhalten = Impulse von 300–1.300 W für 10–30 s, danach ca. 2 W; nach einem Bezug durchgehend 160–1.300 W, morgens 1–4 Minuten, bei einer seit Stunden heißen Maschine nach einem Single nur etwa 45 s. Daraus die Vorschläge **100 W** und **40 s**. Die Mindestdauer muss länger sein als die längsten Warmhalte-Impulse und kürzer als das kürzeste Nachheizen. Prüfe den Verlauf deines Sensors in der Verlaufsansicht und passe die Werte an, wenn deine Maschine anders heizt.\n\n**Bedingung (optional):** Wähle hier jede Entität mit Zustand an/aus – einen **Anwesenheits- oder Bewegungsmelder** in der Küche, ein **Licht** (z. B. Küchenlicht), einen **Schalter** (z. B. den Schalter der Kaffeemaschine) oder einen Eingabe-Boolean. Dann reagiert die Integration nur, solange diese Entität an ist oder in den letzten 5 Minuten an war. Leer lassen, um immer zu reagieren.\n\n**Grenzen:** Das Aufheizen nach dem Einschalten sowie Milchschäumen oder Heißwasser lösen ebenfalls Abrufe aus. Mit einer **Bedingung** (z. B. Anwesenheitssensor in der Küche) lassen sich Abrufe beim automatischen Einschalten am Morgen vermeiden. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, ob jeder Bezug erkannt wird.",
         "data": {
           "power_entity": "Leistungssensor",
           "power_threshold": "Schwellwert",
           "min_duration": "Mindestdauer",
-          "condition_entity": "Bedingung (optional)",
+          "condition_entity": "Bedingung (optional): Anwesenheit, Bewegung, Licht oder Schalter",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
@@ -143,7 +143,7 @@
           "power_entity": "Leistungssensor",
           "power_threshold": "Schwellwert",
           "min_duration": "Mindestdauer",
-          "condition_entity": "Bedingung (optional)",
+          "condition_entity": "Bedingung (optional): Anwesenheit, Bewegung, Licht oder Schalter",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
@@ -158,7 +158,7 @@
         "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Mit einer **Bedingung** reagiert die Integration nur, solange z. B. die Kaffeemaschine eingeschaltet ist (Schalter des Zwischensteckers) – das spart Abrufe, wenn jemand die Küche ohne Kaffee betritt. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab.",
         "data": {
           "motion_entity": "Bewegungs-/Präsenzmelder",
-          "condition_entity": "Bedingung (optional)",
+          "condition_entity": "Bedingung (optional): Anwesenheit, Bewegung, Licht oder Schalter",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
@@ -179,12 +179,12 @@
       },
       "machine": {
         "title": "Zwischenstecker an der Kaffeemaschine",
-        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Kaffeemaschine** hängt.\n\n**So wird ein Bezug erkannt:** Eine Siebträgermaschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach – dann bleibt die Leistung eine Minute oder länger **ohne Unterbrechung** über dem Standby. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt.\n\n**Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s): Warmhalten = Impulse von 300–1.300 W für 10–30 s, danach ca. 2 W; nach einem Bezug durchgehend 160–1.300 W, morgens 1–4 Minuten, bei einer seit Stunden heißen Maschine nach einem Single nur etwa 45 s. Daraus die Vorschläge **100 W** und **40 s**. Die Mindestdauer muss länger sein als die längsten Warmhalte-Impulse und kürzer als das kürzeste Nachheizen. Prüfe den Verlauf deines Sensors in der Verlaufsansicht und passe die Werte an, wenn deine Maschine anders heizt.\n\n**Grenzen:** Das Aufheizen nach dem Einschalten sowie Milchschäumen oder Heißwasser lösen ebenfalls Abrufe aus. Mit einer **Bedingung** (z. B. Anwesenheitssensor in der Küche) lassen sich Abrufe beim automatischen Einschalten am Morgen vermeiden. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, ob jeder Bezug erkannt wird.",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Kaffeemaschine** hängt.\n\n**So wird ein Bezug erkannt:** Eine Siebträgermaschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach – dann bleibt die Leistung eine Minute oder länger **ohne Unterbrechung** über dem Standby. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt.\n\n**Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s): Warmhalten = Impulse von 300–1.300 W für 10–30 s, danach ca. 2 W; nach einem Bezug durchgehend 160–1.300 W, morgens 1–4 Minuten, bei einer seit Stunden heißen Maschine nach einem Single nur etwa 45 s. Daraus die Vorschläge **100 W** und **40 s**. Die Mindestdauer muss länger sein als die längsten Warmhalte-Impulse und kürzer als das kürzeste Nachheizen. Prüfe den Verlauf deines Sensors in der Verlaufsansicht und passe die Werte an, wenn deine Maschine anders heizt.\n\n**Bedingung (optional):** Wähle hier jede Entität mit Zustand an/aus – einen **Anwesenheits- oder Bewegungsmelder** in der Küche, ein **Licht** (z. B. Küchenlicht), einen **Schalter** (z. B. den Schalter der Kaffeemaschine) oder einen Eingabe-Boolean. Dann reagiert die Integration nur, solange diese Entität an ist oder in den letzten 5 Minuten an war. Leer lassen, um immer zu reagieren.\n\n**Grenzen:** Das Aufheizen nach dem Einschalten sowie Milchschäumen oder Heißwasser lösen ebenfalls Abrufe aus. Mit einer **Bedingung** (z. B. Anwesenheitssensor in der Küche) lassen sich Abrufe beim automatischen Einschalten am Morgen vermeiden. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, ob jeder Bezug erkannt wird.",
         "data": {
           "power_entity": "Leistungssensor",
           "power_threshold": "Schwellwert",
           "min_duration": "Mindestdauer",
-          "condition_entity": "Bedingung (optional)",
+          "condition_entity": "Bedingung (optional): Anwesenheit, Bewegung, Licht oder Schalter",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
