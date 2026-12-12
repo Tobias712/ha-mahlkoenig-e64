@@ -158,4 +158,4 @@ Die Tests nutzen eine synthetische Datenbank (`tests/fixture_db.py`) mit dem ech
 
 ## Lizenz und Marken
 
-Der Code steht unter der [MIT-Lizenz](LICENSE). „Mahlkönig“ ist eine Marke der Hemro Group; dieses Projekt ist weder mit Mahlkönig noch mit Hemro verbunden oder von ihnen unterstützt. Das Icon ist eine eigene, neutrale Darstellung.
+Der Code steht unter der [MIT-Lizenz](LICENSE). „Mahlkönig“ ist eine Marke der Hemro Group; dieses Projekt ist weder mit Mahlkönig noch mit Hemro verbunden oder von ihnen unterstützt. Das Icon ist eine eigene, neutrale Darstellung (`custom_components/mahlkoenig_e64_local/brand/`, mit Variante für das dunkle Design).
