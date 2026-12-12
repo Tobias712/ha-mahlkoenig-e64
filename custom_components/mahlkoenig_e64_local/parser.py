@@ -201,6 +201,8 @@ class HistoryPoint:
     disc_distance_um: float | None
     yield_g: float | None = None
     shot_time_s: float | None = None
+    target_yield_g: float | None = None
+    shot_valid: bool = True  # as marked by the scale
 
     @property
     def ratio(self) -> float | None:
@@ -635,7 +637,9 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     for row in conn.execute(
         """
         SELECT g.grind_id, g.grind_date_time, g.grind_weight, g.grind_ddd,
-               d.recipe_type_id,
+               d.recipe_type_id, d.recipe_brew_weight,
+               (SELECT b.brew_validity FROM brew_events b WHERE b.grind_id = g.grind_id
+                ORDER BY b.brew_id DESC LIMIT 1) AS brew_validity,
                (SELECT b.brew_mass FROM brew_events b WHERE b.grind_id = g.grind_id
                 ORDER BY b.brew_id DESC LIMIT 1) AS brew_mass,
                (SELECT b.brew_duration FROM brew_events b WHERE b.grind_id = g.grind_id
@@ -661,6 +665,8 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
                 disc_distance_um=round(row["grind_ddd"] / 10, 1) if row["grind_ddd"] else None,
                 yield_g=_mg_to_g(row["brew_mass"]) or None,
                 shot_time_s=_ms_to_s(row["brew_duration"]) or None,
+                target_yield_g=_mg_to_g(row["recipe_brew_weight"]) or None,
+                shot_valid=row["brew_validity"] != 0,
             )
         )
 

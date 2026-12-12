@@ -125,7 +125,8 @@
         "title": "Optionen",
         "menu_options": {
           "trigger": "Auslöser für den Datenabruf",
-          "recipe_names": "Rezeptnamen"
+          "recipe_names": "Rezeptnamen",
+          "shot_filter": "Statistik: Shot-Filter"
         }
       },
       "trigger": {
@@ -191,6 +192,20 @@
           "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
           "condition_entity": "Optional. Nur reagieren, solange diese Entität an ist oder in den letzten 5 Minuten an war. Geeignet: ein Anwesenheits- oder Bewegungsmelder in der Küche, das Küchenlicht oder der Schalter der Kaffeemaschine. Leer lassen, um immer zu reagieren.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
+        }
+      },
+      "shot_filter": {
+        "title": "Welche Shots zählen in der Statistik?",
+        "description": "Die Langzeitstatistik (Out, Extraktionszeit, Brew Ratio, Anzahl Shots) soll nur echte Shots enthalten. Die Sync Scale zeichnet auch abgebrochene Bezüge, Spülungen oder eine weiterlaufende Waage auf – und markiert sie trotzdem als gültig. Ein Shot fällt aus der Statistik, wenn eine dieser Grenzen greift. Die Sensoren „Letzter Shot“ und „Shots heute/gesamt“ zeigen weiterhin jeden Shot.\n\nVorschläge aus einem getesteten Setup: 15 g, 10 s, 200 % – damit fielen 22 von 108 Shots heraus (z. B. 1,4 g in 5 s, 94 g bei 44 g Ziel).",
+        "data": {
+          "min_out_g": "Mindest-Out",
+          "min_shot_time_s": "Mindest-Extraktionszeit",
+          "max_out_percent": "Höchst-Out (% des Rezept-Ziels)"
+        },
+        "data_description": {
+          "min_out_g": "Shots mit weniger Getränk werden ignoriert (abgebrochener Bezug, Spülung).",
+          "min_shot_time_s": "Kürzere Bezüge werden ignoriert.",
+          "max_out_percent": "Shots mit mehr Getränk als dieser Anteil des Rezept-Out werden ignoriert (weiterlaufende Waage, Americano). 0 = keine Obergrenze."
         }
       }
     },

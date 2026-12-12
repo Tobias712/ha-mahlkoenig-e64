@@ -130,13 +130,15 @@ Home Assistant zeichnet Sensorwerte erst ab der Einrichtung auf. Die Datenbank d
 
 | Statistik-ID `mahlkoenig_e64_local:<seriennummer>_…` | Inhalt |
 |---|---|
-| `grinds`, `shots` | Mahlungen und Shots (Zähler) |
+| `grinds`, `shots` | Mahlungen (alle erfolgreichen) und Shots (nach Shot-Filter) |
 | `type_double`, `type_single`, … | Mahlungen pro Typ |
 | `recipe_<name>` | Mahlungen pro benanntem Rezept |
 | `in`, `out`, `shot_time`, `ratio` | In, Out, Extraktionszeit und Brew Ratio der Shots (Mittel, Minimum, Maximum pro Stunde) |
 | `disc_distance` | Scheibenabstand |
 
 In einer **Statistik-Diagramm-Karte** lassen sich diese Statistiken auswählen (Suche nach dem Namen der Mühle), z. B. mit Zeitraum „Woche“ und Statistikart „Änderung“ für Mahlungen pro Woche. Mahlungen ohne Zeitstempel (bei den allerersten Einträgen beobachtet) fehlen in der Statistik.
+
+**Shot-Filter:** Die Sync Scale zeichnet auch abgebrochene Bezüge, Spülungen oder eine weiterlaufende Waage auf und markiert sie trotzdem als gültig. Damit Mittelwerte und Shot-Zahlen aussagekräftig bleiben, zählt ein Shot in der Statistik nur, wenn er mindestens **15 g Out** hat, mindestens **10 s** lief und höchstens **200 % des Rezept-Out** erreicht. Die Grenzen lassen sich unter *Konfigurieren → Statistik: Shot-Filter* ändern (0 % = keine Obergrenze); die Statistik wird danach neu berechnet. Im getesteten Setup fielen so 22 von 108 Shots heraus. Die Sensoren „Letzter Shot“ und „Shots heute/gesamt“ zeigen weiterhin jeden Shot.
 
 ## Sicherheit
 

@@ -30,7 +30,10 @@ from .const import (
     CONF_CONDITION_ENTITY,
     CONF_KNOWN_SEGMENTS,
     CONF_MAC,
+    CONF_MAX_OUT_PERCENT,
     CONF_MIN_DURATION,
+    CONF_MIN_OUT,
+    CONF_MIN_SHOT_TIME,
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
@@ -40,7 +43,10 @@ from .const import (
     CONF_TRIGGER_MODE,
     DEFAULT_MACHINE_MIN_DURATION,
     DEFAULT_MACHINE_THRESHOLD,
+    DEFAULT_MAX_OUT_PERCENT,
     DEFAULT_MIN_DURATION,
+    DEFAULT_MIN_OUT,
+    DEFAULT_MIN_SHOT_TIME,
     DEFAULT_POWER_THRESHOLD,
     DEFAULT_SAFETY_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
@@ -512,16 +518,67 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to change."""
-        return self.async_show_menu(step_id="init", menu_options=["trigger", "recipe_names"])
+        return self.async_show_menu(
+            step_id="init", menu_options=["trigger", "recipe_names", "shot_filter"]
+        )
 
     async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
         # Keep recipe names and known segments when only the trigger changes.
         keep = {
             k: self.config_entry.options[k]
-            for k in (CONF_SEGMENT_NAMES, CONF_KNOWN_SEGMENTS)
+            for k in (
+                CONF_SEGMENT_NAMES,
+                CONF_KNOWN_SEGMENTS,
+                CONF_MIN_OUT,
+                CONF_MIN_SHOT_TIME,
+                CONF_MAX_OUT_PERCENT,
+            )
             if k in self.config_entry.options
         }
         return self.async_create_entry(data={**options, **keep})
+
+    async def async_step_shot_filter(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Thresholds for plausible shots in the long-term statistics."""
+        options = self.config_entry.options
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **options,
+                    CONF_MIN_OUT: float(user_input[CONF_MIN_OUT]),
+                    CONF_MIN_SHOT_TIME: float(user_input[CONF_MIN_SHOT_TIME]),
+                    CONF_MAX_OUT_PERCENT: float(user_input[CONF_MAX_OUT_PERCENT]),
+                }
+            )
+
+        def number(maximum: float, step: float, unit: str) -> selector.NumberSelector:
+            return selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0,
+                    max=maximum,
+                    step=step,
+                    unit_of_measurement=unit,
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            )
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_MIN_OUT, default=options.get(CONF_MIN_OUT, DEFAULT_MIN_OUT)
+                ): number(100, 0.5, "g"),
+                vol.Required(
+                    CONF_MIN_SHOT_TIME,
+                    default=options.get(CONF_MIN_SHOT_TIME, DEFAULT_MIN_SHOT_TIME),
+                ): number(120, 1, "s"),
+                vol.Required(
+                    CONF_MAX_OUT_PERCENT,
+                    default=options.get(CONF_MAX_OUT_PERCENT, DEFAULT_MAX_OUT_PERCENT),
+                ): number(1000, 10, "%"),
+            }
+        )
+        return self.async_show_form(step_id="shot_filter", data_schema=schema)
 
     async def async_step_recipe_names(
         self, user_input: dict[str, Any] | None = None

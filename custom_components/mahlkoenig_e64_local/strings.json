@@ -125,7 +125,8 @@
         "title": "Options",
         "menu_options": {
           "trigger": "Download trigger",
-          "recipe_names": "Recipe names"
+          "recipe_names": "Recipe names",
+          "shot_filter": "Statistics: shot filter"
         }
       },
       "trigger": {
@@ -191,6 +192,20 @@
           "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
           "condition_entity": "Optional. Only react while this entity is on or was on in the last 5 minutes. Suitable: a presence or motion sensor in the kitchen, the kitchen light, or the espresso machine's switch. Leave empty to react always.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
+        }
+      },
+      "shot_filter": {
+        "title": "Which shots count in the statistics?",
+        "description": "The long-term statistics (Out, shot time, brew ratio, number of shots) should only contain real shots. The Sync Scale also records aborted shots, flushes or a scale left running – and marks them as valid. A shot is left out of the statistics if one of these limits applies. The sensors “Last shot” and “Shots today/total” still show every shot.\n\nSuggestions from a tested setup: 15 g, 10 s, 200 % – this removed 22 of 108 shots (e.g. 1.4 g in 5 s, 94 g at a 44 g target).",
+        "data": {
+          "min_out_g": "Minimum Out",
+          "min_shot_time_s": "Minimum shot time",
+          "max_out_percent": "Maximum Out (% of the recipe target)"
+        },
+        "data_description": {
+          "min_out_g": "Shots with less beverage are ignored (aborted shot, flush).",
+          "min_shot_time_s": "Shots that ran shorter are ignored.",
+          "max_out_percent": "Shots with more beverage than this share of the recipe's target Out are ignored (scale left running, Americano). 0 = no upper limit."
         }
       }
     },

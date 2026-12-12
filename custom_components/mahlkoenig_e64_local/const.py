@@ -8,6 +8,15 @@ MANUFACTURER: Final = "Mahlkönig"
 
 # Config entry data
 CONF_MAC: Final = "mac"
+
+# Plausibility filter for shots in the long-term statistics. The scale marks
+# virtually every shot as valid, also aborted ones (e.g. 1.4 g in 5 s).
+CONF_MIN_OUT: Final = "min_out_g"
+CONF_MIN_SHOT_TIME: Final = "min_shot_time_s"
+CONF_MAX_OUT_PERCENT: Final = "max_out_percent"
+DEFAULT_MIN_OUT: Final = 15
+DEFAULT_MIN_SHOT_TIME: Final = 10
+DEFAULT_MAX_OUT_PERCENT: Final = 200
 CONF_CERT_FINGERPRINT: Final = "cert_fingerprint"
 
 # Options: how downloads are triggered

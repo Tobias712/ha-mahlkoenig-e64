@@ -31,6 +31,33 @@ def slug(text: str) -> str:
     return value or "unbenannt"
 
 
+@dataclass(frozen=True, slots=True)
+class ShotFilter:
+    """Which shots count in the statistics.
+
+    The scale marks virtually every shot as valid, including aborted ones
+    (e.g. 1.4 g in 5 s) or a scale left running (94 g at a 44 g target).
+    """
+
+    min_out_g: float = 15
+    min_shot_time_s: float = 10
+    max_out_percent: float = 200
+
+    def accepts(self, point: HistoryPoint) -> bool:
+        """True for a plausible shot."""
+        if point.yield_g is None or not point.shot_valid:
+            return False
+        if point.yield_g < self.min_out_g:
+            return False
+        if point.shot_time_s is not None and point.shot_time_s < self.min_shot_time_s:
+            return False
+        return not (
+            point.target_yield_g
+            and self.max_out_percent > 0
+            and point.yield_g > point.target_yield_g * self.max_out_percent / 100
+        )
+
+
 @dataclass(slots=True)
 class Series:
     """One statistics series: metadata plus hourly rows."""
@@ -85,11 +112,18 @@ def _measurement(
     return series
 
 
-def build_series(data: GrinderData, serial: str) -> list[Series]:
-    """All series for one grinder. Points must be sorted by time."""
+def build_series(
+    data: GrinderData, serial: str, shot_filter: ShotFilter | None = None
+) -> list[Series]:
+    """All series for one grinder.
+
+    Grinds count completely; shots (counter and measurements) only if the
+    filter accepts them.
+    """
+    shot_filter = shot_filter or ShotFilter()
     prefix = slug(serial)
     points = sorted(data.history, key=lambda p: p.time)
-    shots = [p for p in points if p.yield_g is not None]
+    shots = [p for p in points if shot_filter.accepts(p)]
     result = [
         _counter(f"{prefix}_grinds", "Mahlungen", points),
         _counter(f"{prefix}_shots", "Shots", shots),
@@ -138,10 +172,11 @@ def build_series(data: GrinderData, serial: str) -> list[Series]:
     return [s for s in result if s.rows]
 
 
-def signature(data: GrinderData) -> tuple:
-    """Changes whenever the series would change (new grind or shot, renamed recipe)."""
+def signature(data: GrinderData, shot_filter: ShotFilter | None = None) -> tuple:
+    """Changes whenever the series would change (new grind or shot, names, filter)."""
     last = data.history[-1] if data.history else None
     return (
+        shot_filter,
         len(data.history),
         last.time if last else None,
         last.yield_g if last else None,

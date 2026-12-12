@@ -40,7 +40,10 @@ from .const import (
     CONDITION_GRACE,
     CONF_CONDITION_ENTITY,
     CONF_KNOWN_SEGMENTS,
+    CONF_MAX_OUT_PERCENT,
     CONF_MIN_DURATION,
+    CONF_MIN_OUT,
+    CONF_MIN_SHOT_TIME,
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
@@ -50,7 +53,10 @@ from .const import (
     CONF_TRIGGER_MODE,
     DEFAULT_MACHINE_MIN_DURATION,
     DEFAULT_MACHINE_THRESHOLD,
+    DEFAULT_MAX_OUT_PERCENT,
     DEFAULT_MIN_DURATION,
+    DEFAULT_MIN_OUT,
+    DEFAULT_MIN_SHOT_TIME,
     DEFAULT_POWER_THRESHOLD,
     DEFAULT_SAFETY_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
@@ -70,7 +76,7 @@ from .const import (
     TRIGGER_POWER,
 )
 from .detector import Action, SustainedLoadDetector
-from .history_stats import build_series, signature
+from .history_stats import ShotFilter, build_series, signature
 from .parser import DatabaseError, GrinderData, SchemaError, parse_database
 
 _LOGGER = logging.getLogger(__name__)
@@ -196,7 +202,8 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         """
         if "recorder" not in self.hass.config.components:
             return
-        sig = signature(data)
+        shot_filter = shot_filter_from_options(self.config_entry.options)
+        sig = signature(data, shot_filter)
         if sig == self._stats_signature:
             return
         # Imported here: the recorder is optional (after_dependencies).
@@ -210,7 +217,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         )
 
         try:
-            for series in build_series(data, self.device_identifier):
+            for series in build_series(data, self.device_identifier, shot_filter):
                 metadata = StatisticMetaData(
                     source=DOMAIN,
                     statistic_id=f"{DOMAIN}:{series.object_id}",
@@ -475,3 +482,12 @@ def _as_float(state: object) -> float | None:
     if attributes.get("unit_of_measurement") == "kW":
         number *= 1000
     return number
+
+
+def shot_filter_from_options(options: Mapping[str, Any]) -> ShotFilter:
+    """Plausibility filter for shots in the statistics, from the options."""
+    return ShotFilter(
+        min_out_g=float(options.get(CONF_MIN_OUT, DEFAULT_MIN_OUT)),
+        min_shot_time_s=float(options.get(CONF_MIN_SHOT_TIME, DEFAULT_MIN_SHOT_TIME)),
+        max_out_percent=float(options.get(CONF_MAX_OUT_PERCENT, DEFAULT_MAX_OUT_PERCENT)),
+    )

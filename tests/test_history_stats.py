@@ -71,3 +71,43 @@ def test_slug_and_type_label():
     assert type_label("DoubleShot") == "Double"
     assert type_label("Shot") == "Shot"
     assert type_label(None) == "?"
+
+
+def _point(yield_g, shot_time_s, target=44.0, valid=True):
+    from e64local.parser import HistoryPoint
+
+    return HistoryPoint(
+        time=datetime(2026, 12, 1, 8, tzinfo=UTC),
+        segment_key=None,
+        recipe_type="DoubleShot",
+        dose_g=18.0,
+        disc_distance_um=110.0,
+        yield_g=yield_g,
+        shot_time_s=shot_time_s,
+        target_yield_g=target,
+        shot_valid=valid,
+    )
+
+
+def test_shot_filter_drops_implausible_shots():
+    from e64local.history_stats import ShotFilter
+
+    flt = ShotFilter()  # 15 g, 10 s, 200 %
+    assert flt.accepts(_point(44.1, 20.5))
+    assert not flt.accepts(_point(1.4, 5.0))  # aborted
+    assert not flt.accepts(_point(43.7, 8.0))  # too short
+    assert not flt.accepts(_point(94.2, 24.0))  # scale left running
+    assert not flt.accepts(_point(None, None))  # no shot at all
+    assert not flt.accepts(_point(40.0, 25.0, valid=False))
+    assert ShotFilter(max_out_percent=0).accepts(_point(94.2, 24.0))  # no upper limit
+
+
+def test_filter_changes_series_and_signature():
+    from e64local.history_stats import ShotFilter
+
+    data = _data()
+    strict = ShotFilter(min_out_g=30)  # drops the 20 g shot of the fixture
+    series = {s.object_id: s for s in build_series(data, "A1B2C3", strict)}
+    assert series["a1b2c3_shots"].rows[-1]["sum"] == 1
+    assert series["a1b2c3_grinds"].rows[-1]["sum"] == 2  # grinds always count
+    assert signature(data, strict) != signature(data, ShotFilter())
