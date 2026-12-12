@@ -298,7 +298,7 @@
         "name": "Letzte Mahlung"
       },
       "last_grind_weight": {
-        "name": "In letzter Shot"
+        "name": "In letzte Mahlung"
       },
       "last_grind_duration": {
         "name": "Mahldauer letzte Mahlung"
@@ -361,7 +361,7 @@
         "name": "Rezept letzte Mahlung"
       },
       "last_grind_dose_deviation": {
-        "name": "Δ In letzter Shot"
+        "name": "Δ In letzte Mahlung"
       },
       "last_shot_yield_deviation": {
         "name": "Δ Out letzter Shot"
@@ -374,6 +374,21 @@
       },
       "type_grinds": {
         "name": "Mahlungen {type}"
+      },
+      "last_shot_recipe": {
+        "name": "Rezept letzter Shot"
+      },
+      "last_shot_dose": {
+        "name": "In letzter Shot"
+      },
+      "last_shot_dose_deviation": {
+        "name": "Δ In letzter Shot"
+      },
+      "last_shot_grind_duration": {
+        "name": "Mahldauer letzter Shot"
+      },
+      "last_shot_disc_distance": {
+        "name": "Scheibenabstand letzter Shot"
       }
     }
   }

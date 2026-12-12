@@ -141,6 +141,17 @@ class Brew:
     target_yield_g: float | None = None
     target_time_s: float | None = None
     segment_key: str | None = None
+    # From the grind that belongs to this shot
+    target_dose_g: float | None = None
+    grind_duration_s: float | None = None
+    disc_distance_um: float | None = None
+
+    @property
+    def dose_deviation_g(self) -> float | None:
+        """In minus the recipe's target dose."""
+        if self.dose_g is None or self.target_dose_g is None:
+            return None
+        return round(self.dose_g - self.target_dose_g, 2)
 
     @property
     def yield_deviation_g(self) -> float | None:
@@ -603,8 +614,8 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     rows = conn.execute(
         """
         SELECT b.brew_id, b.grind_id, b.brew_duration, b.brew_mass, b.brew_validity,
-               g.grind_date_time, g.grind_weight, g.recipe_index,
-               d.recipe_brew_time, d.recipe_brew_weight
+               g.grind_date_time, g.grind_weight, g.recipe_index, g.grind_duration,
+               g.grind_ddd, d.recipe_brew_time, d.recipe_brew_weight, d.recipe_amount
         FROM brew_events b
         LEFT JOIN grind_log g ON g.grind_id = b.grind_id
         LEFT JOIN recipe_data d ON d.recipe_data_id = g.recipe_data_id
@@ -629,6 +640,9 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
                 target_yield_g=_mg_to_g(row["recipe_brew_weight"]),
                 target_time_s=_ms_to_s(row["recipe_brew_time"]),
                 segment_key=grind_segment.get(row["grind_id"]),
+                target_dose_g=_mg_to_g(row["recipe_amount"]),
+                grind_duration_s=_ms_to_s(row["grind_duration"]),
+                disc_distance_um=round(row["grind_ddd"] / 10, 1) if row["grind_ddd"] else None,
             )
         )
     data.brews_total = conn.execute("SELECT COUNT(*) FROM brew_events").fetchone()[0]

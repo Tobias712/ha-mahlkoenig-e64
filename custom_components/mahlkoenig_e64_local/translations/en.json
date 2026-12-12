@@ -298,7 +298,7 @@
         "name": "Last grind"
       },
       "last_grind_weight": {
-        "name": "Dose in last shot"
+        "name": "Dose last grind"
       },
       "last_grind_duration": {
         "name": "Grind time last grind"
@@ -361,7 +361,7 @@
         "name": "Recipe last grind"
       },
       "last_grind_dose_deviation": {
-        "name": "Δ dose last shot"
+        "name": "Δ dose last grind"
       },
       "last_shot_yield_deviation": {
         "name": "Δ yield last shot"
@@ -374,6 +374,21 @@
       },
       "type_grinds": {
         "name": "Grinds {type}"
+      },
+      "last_shot_recipe": {
+        "name": "Recipe last shot"
+      },
+      "last_shot_dose": {
+        "name": "Dose last shot"
+      },
+      "last_shot_dose_deviation": {
+        "name": "Δ dose last shot"
+      },
+      "last_shot_grind_duration": {
+        "name": "Grind time last shot"
+      },
+      "last_shot_disc_distance": {
+        "name": "Disc distance last shot"
       }
     }
   }

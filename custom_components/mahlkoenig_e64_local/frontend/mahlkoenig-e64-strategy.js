@@ -27,6 +27,8 @@ const TEXT = {
     ground: "gemahlen",
     at: "um",
     oclock: "Uhr",
+    pending: "Neue Mahlung",
+    pendingTail: "Shot-Daten der Waage folgen",
     in: "In (Kaffee)",
     dIn: "Δ In",
     out: "Out (Getränk)",
@@ -66,6 +68,8 @@ const TEXT = {
     ground: "ground",
     at: "at",
     oclock: "",
+    pending: "New grind",
+    pendingTail: "shot data from the scale will follow",
     in: "In (coffee)",
     dIn: "Δ In",
     out: "Out (beverage)",
@@ -218,9 +222,22 @@ async function buildView(config, hass) {
       `**${t.time}** {{ states('${e.recipe_target_time}') | float(0) | round(0) | int }} s  ·  ` +
       `**${t.grindSetting}** {{ states('${e.recipe_coarseness}') }}`
     : null;
+  // Everything in "last shot" belongs to that shot and its own grind. A newer
+  // grind whose shot data has not arrived yet is only mentioned.
+  const shotRecipe = e.last_shot_recipe || e.last_grind_recipe;
+  const shotTime = e.last_shot_time || e.last_grind_time;
+  const stamp = (entity) =>
+    `{{ as_timestamp(states('${entity}'), 0) | timestamp_custom('%d.%m.%Y ${t.at} %H:%M ${t.oclock}') | trim }}`;
+  const pending =
+    e.last_grind_time && e.last_shot_time
+      ? `{% if as_timestamp(states('${e.last_grind_time}'), 0) > as_timestamp(states('${e.last_shot_time}'), 0) %}` +
+        `<br>⏳ ${t.pending} {{ as_timestamp(states('${e.last_grind_time}'), 0) | timestamp_custom('%H:%M') }}` +
+        `${e.last_grind_recipe ? ` · {{ states('${e.last_grind_recipe}') }}` : ""}` +
+        `${e.last_grind_weight ? ` · ${fmt(e.last_grind_weight, 2)} g` : ""} – ${t.pendingTail}{% endif %}`
+      : "";
   const shotHeading =
-    `### ☕ ${t.lastShot} „{{ states('${e.last_grind_recipe}') }}“\n` +
-    `<small>${t.ground} {{ as_timestamp(states('${e.last_grind_time}'), 0) | timestamp_custom('%d.%m.%Y ${t.at} %H:%M ${t.oclock}') | trim }}</small>`;
+    `### ☕ ${t.lastShot} „{{ states('${shotRecipe}') }}“\n` +
+    `<small>${t.ground} ${stamp(shotTime)}${pending}</small>`;
 
   const warningVisible = e.problem
     ? [{ condition: "state", entity: e.problem, state: "on" }]
@@ -236,21 +253,21 @@ async function buildView(config, hass) {
       type: "grid",
       column_span: 2,
       cards: clean([
-        e.last_grind_time && {
+        shotTime && {
           type: "markdown",
           text_only: true,
           content: shotHeading,
           grid_options: { columns: "full" },
         },
-        tile(e.last_grind_weight, t.in, "mdi:weight-gram"),
-        tile(e.last_grind_dose_deviation, t.dIn, "mdi:plus-minus-variant"),
+        tile(e.last_shot_dose || e.last_grind_weight, t.in, "mdi:weight-gram"),
+        tile(e.last_shot_dose_deviation || e.last_grind_dose_deviation, t.dIn, "mdi:plus-minus-variant"),
         tile(e.last_shot_yield, t.out, "mdi:cup"),
         tile(e.last_shot_yield_deviation, t.dOut, "mdi:plus-minus-variant"),
         tile(e.last_shot_duration, t.time, "mdi:timer-outline"),
         tile(e.last_shot_time_deviation, t.dTime, "mdi:plus-minus-variant"),
         tile(e.last_shot_ratio, t.ratio, "mdi:scale-balance"),
-        tile(e.last_grind_duration, t.grindTime, "mdi:timer-sand"),
-        tile(e.last_grind_disc_distance, t.disc, "mdi:arrow-expand-horizontal"),
+        tile(e.last_shot_grind_duration || e.last_grind_duration, t.grindTime, "mdi:timer-sand"),
+        tile(e.last_shot_disc_distance || e.last_grind_disc_distance, t.disc, "mdi:arrow-expand-horizontal"),
         tile(e.predicted_grind_size, t.gbs, "mdi:auto-fix"),
       ]),
     },

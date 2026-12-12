@@ -172,3 +172,10 @@ def test_suggest_name() -> None:
     assert suggest_name(data, data.segments["1:4"]) == "Kleiner Espresso"
     data.segment_names = {}
     assert suggest_name(data, data.segments["1:4"]) is None
+
+
+def test_last_shot_carries_its_own_grind_data() -> None:
+    data = parse_database(build_db(), datetime(2026, 12, 12, tzinfo=UTC))
+    brew = data.last_brew
+    assert (brew.dose_g, brew.target_dose_g, brew.dose_deviation_g) == (9.05, 9.0, 0.05)
+    assert (brew.grind_duration_s, brew.disc_distance_um) == (5.0, 109.0)

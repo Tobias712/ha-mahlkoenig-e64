@@ -14,7 +14,8 @@ const keys = ["last_grind_time", "last_grind_weight", "last_grind_dose_deviation
   "last_shot_yield_deviation", "last_shot_duration", "last_shot_time_deviation", "last_shot_ratio", "last_grind_duration",
   "last_grind_disc_distance", "predicted_grind_size", "shots_today", "grinds_today", "active_alerts", "shots_total",
   "grinds_total", "total_ground", "last_download", "selected_recipe", "recipe_dose", "recipe_target_yield",
-  "recipe_target_time", "recipe_coarseness"];
+  "recipe_target_time", "recipe_coarseness", "last_shot_time", "last_shot_recipe", "last_shot_dose",
+  "last_shot_dose_deviation", "last_shot_grind_duration", "last_shot_disc_distance"];
 const entities = Object.fromEntries(keys.map((k) => [`sensor.renamed_${k}`, {
   entity_id: `sensor.renamed_${k}`, device_id: "dev1", platform: "mahlkoenig_e64_local", translation_key: k }]));
 entities["binary_sensor.renamed_problem"] = { entity_id: "binary_sensor.renamed_problem", device_id: "dev1", platform: "mahlkoenig_e64_local", translation_key: "problem" };
@@ -40,6 +41,10 @@ const json = JSON.stringify(view);
 assert.ok(!json.includes("sensor.other"), "foreign device must not be used");
 assert.ok(json.includes("sensor.renamed_last_shot_yield"), "found by translation key");
 assert.ok(json.includes("Aktuelles Rezept"));
+// "last shot" uses the shot's own grind, not the newest grind
+assert.ok(json.includes("sensor.renamed_last_shot_dose"));
+assert.ok(!json.includes('"entity":"sensor.renamed_last_grind_weight"'), "In tile must come from the shot");
+assert.ok(json.includes("Shot-Daten der Waage folgen"), "hint for a newer grind");
 const cards = view.sections.flatMap((s) => s.cards);
 const graphs = cards.filter((c) => c.type === "statistics-graph");
 assert.deepEqual(graphs[0].entities, [{ entity: "mahlkoenig_e64_local:a1b2c3_recipe_espresso", name: "Espresso" }]);
