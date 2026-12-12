@@ -13,7 +13,7 @@ from homeassistant.helpers import selector
 
 from .const import CONF_KNOWN_SEGMENTS, CONF_SEGMENT_NAMES
 from .coordinator import E64ConfigEntry, segment_names_from_options
-from .parser import suggest_name
+from .parser import suggest_name, type_label
 
 CONF_NAME = "name"
 
@@ -59,7 +59,7 @@ class RecipeNameRepairFlow(RepairsFlow):
 
         existing = sorted(set(segment_names_from_options(entry.options).values()))
         recipe = data.recipes.get(segment.slot)
-        details = [segment.recipe_type or "?", segment.mode or "?"]
+        details = [type_label(segment.recipe_type), segment.mode or "?"]
         if recipe is not None and data.is_current(segment.key):
             if recipe.dose_g:
                 details.append(f"{recipe.dose_g:g} g")

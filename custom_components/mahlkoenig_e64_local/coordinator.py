@@ -70,6 +70,7 @@ from .const import (
     TRIGGER_POWER,
 )
 from .detector import Action, SustainedLoadDetector
+from .history_stats import build_series, signature
 from .parser import DatabaseError, GrinderData, SchemaError, parse_database
 
 _LOGGER = logging.getLogger(__name__)
@@ -125,6 +126,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         self._trigger_unsubs: list[CALLBACK_TYPE] = []
         self._last_motion_trigger: datetime | None = None
         self._condition_entity: str | None = None
+        self._stats_signature: tuple | None = None
         # Segments that appeared with the latest refresh (read by the event entity)
         self.new_segments: list[str] = []
 
@@ -182,7 +184,52 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
             self._delete_issue(ISSUE_SCHEMA_UNKNOWN)
 
         await self._async_maybe_refresh_device_info(now)
+        self._async_import_statistics(data)
         return data
+
+    @callback
+    def _async_import_statistics(self, data: GrinderData) -> None:
+        """Import the whole history as external statistics (when it changed).
+
+        Home Assistant records sensor values only from setup on; this fills
+        statistics cards with everything the grinder has stored.
+        """
+        if "recorder" not in self.hass.config.components:
+            return
+        sig = signature(data)
+        if sig == self._stats_signature:
+            return
+        # Imported here: the recorder is optional (after_dependencies).
+        from homeassistant.components.recorder.models import (
+            StatisticData,
+            StatisticMeanType,
+            StatisticMetaData,
+        )
+        from homeassistant.components.recorder.statistics import (
+            async_add_external_statistics,
+        )
+
+        try:
+            for series in build_series(data, self.device_identifier):
+                metadata = StatisticMetaData(
+                    source=DOMAIN,
+                    statistic_id=f"{DOMAIN}:{series.object_id}",
+                    name=f"{self.config_entry.title} {series.name}",
+                    unit_of_measurement=series.unit,
+                    unit_class=series.unit_class,
+                    has_sum=series.has_sum,
+                    mean_type=StatisticMeanType.NONE
+                    if series.has_sum
+                    else StatisticMeanType.ARITHMETIC,
+                )
+                async_add_external_statistics(
+                    self.hass, metadata, [StatisticData(**row) for row in series.rows]
+                )
+        except Exception:
+            _LOGGER.warning("Could not import the grinder history as statistics", exc_info=True)
+            return
+        self._stats_signature = sig
+        _LOGGER.debug("Imported %s grinds as statistics", len(data.history))
 
     async def _async_maybe_refresh_device_info(self, now: datetime) -> None:
         """Keep the firmware version in the device registry up to date."""

@@ -57,6 +57,7 @@ from .const import (
     TRIGGER_POWER,
 )
 from .coordinator import E64ConfigEntry
+from .parser import type_label
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -547,8 +548,8 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
                 period = "ohne Datum"
             place = f"Platz {segment.slot}" if segment.slot else "Ohne Platz"
             label = (
-                f"{place} · {segment.recipe_type or '?'} · {period} · "
-                f"{segment.usage.total} Mahlvorgänge"
+                f"{place} · {type_label(segment.recipe_type)} · {period} · "
+                f"{segment.usage.total} Mahlungen"
             )
             fields[label] = key
 

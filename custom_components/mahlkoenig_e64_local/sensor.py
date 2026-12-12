@@ -15,12 +15,13 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import EntityCategory, UnitOfMass, UnitOfTime
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import slugify
 
 from .coordinator import E64ConfigEntry
 from .entity import E64Entity
-from .parser import GrinderData
+from .parser import GrinderData, type_label
 
 PARALLEL_UPDATES = 0
 
@@ -136,7 +137,7 @@ SENSORS: tuple[E64SensorDescription, ...] = (
         device_class=SensorDeviceClass.WEIGHT,
         native_unit_of_measurement=UnitOfMass.GRAMS,
         state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=1,
+        suggested_display_precision=2,
         value_fn=_grind(lambda g: g.weight_g),
     ),
     E64SensorDescription(
@@ -335,7 +336,27 @@ async def async_setup_entry(
         if named or data.is_current(group):
             entities.append(E64RecipeGroupSensor(entry, group, named))
     entities.extend(E64RecipeTypeSensor(entry, rtype) for rtype in sorted(data.type_usage))
+    _remove_stale_recipe_sensors(hass, entry, {e.unique_id for e in entities})
     async_add_entities(entities)
+
+
+def _remove_stale_recipe_sensors(
+    hass: HomeAssistant, entry: E64ConfigEntry, current: set[str | None]
+) -> None:
+    """Drop recipe counters that no longer exist.
+
+    Naming segments replaces per-segment counters with per-name counters, and a
+    renamed recipe gets a new counter. The old ones would stay "unavailable".
+    """
+    prefix = f"{entry.runtime_data.coordinator.device_identifier}_recipe_"
+    registry = er.async_get(hass)
+    for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if (
+            reg_entry.domain == "sensor"
+            and reg_entry.unique_id.startswith(prefix)
+            and reg_entry.unique_id not in current
+        ):
+            registry.async_remove(reg_entry.entity_id)
 
 
 class E64Sensor(E64Entity, SensorEntity):
@@ -448,7 +469,7 @@ class E64RecipeTypeSensor(E64Entity, SensorEntity):
     def __init__(self, entry: E64ConfigEntry, recipe_type: str) -> None:
         super().__init__(entry, f"type_{slugify(recipe_type)}_grinds")
         self._type = recipe_type
-        self._attr_translation_placeholders = {"type": recipe_type}
+        self._attr_translation_placeholders = {"type": type_label(recipe_type)}
 
     @property
     def native_value(self) -> int:

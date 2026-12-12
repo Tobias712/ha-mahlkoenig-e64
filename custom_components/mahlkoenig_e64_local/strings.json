@@ -283,25 +283,25 @@
         "name": "Last grind"
       },
       "last_grind_weight": {
-        "name": "Last grind weight"
+        "name": "Dose in last shot"
       },
       "last_grind_duration": {
-        "name": "Last grind duration"
+        "name": "Grind time last grind"
       },
       "last_grind_disc_distance": {
-        "name": "Last grind disc distance"
+        "name": "Disc distance last grind"
       },
       "last_shot_time": {
-        "name": "Last shot (grind time)"
+        "name": "Last shot"
       },
       "last_shot_yield": {
-        "name": "Last shot yield"
+        "name": "Yield last shot"
       },
       "last_shot_duration": {
-        "name": "Last shot time"
+        "name": "Shot time last shot"
       },
       "last_shot_ratio": {
-        "name": "Last shot brew ratio"
+        "name": "Brew ratio last shot"
       },
       "grinds_today": {
         "name": "Grinds today"
@@ -316,43 +316,43 @@
         "name": "Shots total"
       },
       "total_ground": {
-        "name": "Total ground"
+        "name": "Coffee ground"
       },
       "selected_recipe": {
-        "name": "Selected recipe"
+        "name": "Active recipe"
       },
       "recipe_dose": {
         "name": "Recipe dose"
       },
       "recipe_target_yield": {
-        "name": "Recipe target yield"
+        "name": "Recipe yield"
       },
       "recipe_target_time": {
-        "name": "Recipe target time"
+        "name": "Recipe shot time"
       },
       "recipe_coarseness": {
         "name": "Recipe grind setting"
       },
       "predicted_grind_size": {
-        "name": "Predicted grind size (GbS)"
+        "name": "Grind-by-Sync recommendation"
       },
       "active_alerts": {
         "name": "Active alerts"
       },
       "last_download": {
-        "name": "Last database download"
+        "name": "Last data download"
       },
       "last_grind_recipe": {
-        "name": "Last grind recipe"
+        "name": "Recipe last grind"
       },
       "last_grind_dose_deviation": {
-        "name": "Last grind dose deviation"
+        "name": "Δ dose last shot"
       },
       "last_shot_yield_deviation": {
-        "name": "Last shot yield deviation"
+        "name": "Δ yield last shot"
       },
       "last_shot_time_deviation": {
-        "name": "Last shot time deviation"
+        "name": "Δ shot time last shot"
       },
       "recipe_grinds": {
         "name": "Grinds {name}"

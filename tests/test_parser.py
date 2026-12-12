@@ -140,9 +140,9 @@ def test_type_change_starts_new_segment() -> None:
     data = parse_database(build_db(reconfigure_slot1=True, grind_after_reconfigure=True))
     assert list(data.segments) == ["2:2", "1:1", "1:4"]
     assert not data.is_current("1:1") and data.is_current("1:4")
-    assert data.segment_label("1:1") == "Platz 1 · SingleShot (bis 12.12.2026)"
-    assert data.segment_label("1:4") == "Platz 1 · DoubleShot"
-    assert data.recipe_label(1) == "Platz 1 · DoubleShot"
+    assert data.segment_label("1:1") == "Platz 1 · Single (bis 12.12.2026)"
+    assert data.segment_label("1:4") == "Platz 1 · Double"
+    assert data.recipe_label(1) == "Platz 1 · Double"
     assert data.last_grind is not None and data.last_grind.segment_key == "1:4"
 
 

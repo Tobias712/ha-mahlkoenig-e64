@@ -34,14 +34,14 @@
       },
       "trigger": {
         "title": "Wie sollen die Daten abgerufen werden?",
-        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie. Ob diese im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker an der Mühle (empfohlen):** Abruf, sobald die Mühle mahlt, plus Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Zwischenstecker an der Kaffeemaschine:** Abruf, wenn die Maschine nach einem Bezug nachheizt. Gut, wenn die Mühle keinen eigenen Zwischenstecker hat.\n- **Bewegungsmelder:** Abruf bei Bewegung im Raum der Mühle, optional nur, solange z. B. die Kaffeemaschine an ist.\n- **Festes Intervall (nicht empfohlen):** regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
+        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie. Ob diese im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker an der Mühle (empfohlen):** Abruf, sobald die Mühle mahlt, plus Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlung.\n- **Zwischenstecker an der Kaffeemaschine:** Abruf, wenn die Maschine nach einem Bezug nachheizt. Gut, wenn die Mühle keinen eigenen Zwischenstecker hat.\n- **Bewegungsmelder:** Abruf bei Bewegung im Raum der Mühle, optional nur, solange z. B. die Kaffeemaschine an ist.\n- **Festes Intervall (nicht empfohlen):** regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
         "data": {
           "trigger_mode": "Auslöser"
         }
       },
       "power": {
         "title": "Zwischenstecker an der Mühle",
-        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Mühle** hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der **Schwellwert** sollte dazwischen liegen (Vorschlag 50 W). Die **Mindestdauer** bleibt für die Mühle normalerweise bei 0 s.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Optional reagiert die Integration nur, solange die **Bedingung** (z. B. ein Anwesenheitssensor) an ist oder in den letzten 5 Minuten an war. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab, falls etwas verpasst wurde.",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Mühle** hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn eine Mahlung dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der **Schwellwert** sollte dazwischen liegen (Vorschlag 50 W). Die **Mindestdauer** bleibt für die Mühle normalerweise bei 0 s.\n\nNach einer erkannten Mahlung wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Optional reagiert die Integration nur, solange die **Bedingung** (z. B. ein Anwesenheitssensor) an ist oder in den letzten 5 Minuten an war. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab, falls etwas verpasst wurde.",
         "data": {
           "power_entity": "Leistungssensor",
           "power_threshold": "Schwellwert",
@@ -130,14 +130,14 @@
       },
       "trigger": {
         "title": "Wie sollen die Daten abgerufen werden?",
-        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie. Ob diese im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker an der Mühle (empfohlen):** Abruf, sobald die Mühle mahlt, plus Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Zwischenstecker an der Kaffeemaschine:** Abruf, wenn die Maschine nach einem Bezug nachheizt. Gut, wenn die Mühle keinen eigenen Zwischenstecker hat.\n- **Bewegungsmelder:** Abruf bei Bewegung im Raum der Mühle, optional nur, solange z. B. die Kaffeemaschine an ist.\n- **Festes Intervall (nicht empfohlen):** regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
+        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie. Ob diese im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker an der Mühle (empfohlen):** Abruf, sobald die Mühle mahlt, plus Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlung.\n- **Zwischenstecker an der Kaffeemaschine:** Abruf, wenn die Maschine nach einem Bezug nachheizt. Gut, wenn die Mühle keinen eigenen Zwischenstecker hat.\n- **Bewegungsmelder:** Abruf bei Bewegung im Raum der Mühle, optional nur, solange z. B. die Kaffeemaschine an ist.\n- **Festes Intervall (nicht empfohlen):** regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
         "data": {
           "trigger_mode": "Auslöser"
         }
       },
       "power": {
         "title": "Zwischenstecker an der Mühle",
-        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Mühle** hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der **Schwellwert** sollte dazwischen liegen (Vorschlag 50 W). Die **Mindestdauer** bleibt für die Mühle normalerweise bei 0 s.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Optional reagiert die Integration nur, solange die **Bedingung** (z. B. ein Anwesenheitssensor) an ist oder in den letzten 5 Minuten an war. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab, falls etwas verpasst wurde.",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Mühle** hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn eine Mahlung dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der **Schwellwert** sollte dazwischen liegen (Vorschlag 50 W). Die **Mindestdauer** bleibt für die Mühle normalerweise bei 0 s.\n\nNach einer erkannten Mahlung wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Optional reagiert die Integration nur, solange die **Bedingung** (z. B. ein Anwesenheitssensor) an ist oder in den letzten 5 Minuten an war. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab, falls etwas verpasst wurde.",
         "data": {
           "power_entity": "Leistungssensor",
           "power_threshold": "Schwellwert",
@@ -248,11 +248,11 @@
     },
     "event": {
       "grind": {
-        "name": "Mahlvorgang",
+        "name": "Mahlung",
         "state_attributes": {
           "event_type": {
             "state": {
-              "grind": "Mahlvorgang"
+              "grind": "Mahlung"
             }
           }
         }
@@ -280,85 +280,85 @@
     },
     "sensor": {
       "last_grind_time": {
-        "name": "Letzter Mahlvorgang"
+        "name": "Letzte Mahlung"
       },
       "last_grind_weight": {
-        "name": "Mahlgewicht letzter Vorgang"
+        "name": "In letzter Shot"
       },
       "last_grind_duration": {
-        "name": "Mahldauer letzter Vorgang"
+        "name": "Mahldauer letzte Mahlung"
       },
       "last_grind_disc_distance": {
-        "name": "Mahlscheibenabstand letzter Vorgang"
+        "name": "Scheibenabstand letzte Mahlung"
       },
       "last_shot_time": {
-        "name": "Letzter Shot (Zeitpunkt des Mahlens)"
+        "name": "Letzter Shot"
       },
       "last_shot_yield": {
-        "name": "Ausbeute letzter Shot"
+        "name": "Out letzter Shot"
       },
       "last_shot_duration": {
-        "name": "Brühzeit letzter Shot"
+        "name": "Extraktionszeit letzter Shot"
       },
       "last_shot_ratio": {
-        "name": "Brühverhältnis letzter Shot"
+        "name": "Brew Ratio letzter Shot"
       },
       "grinds_today": {
-        "name": "Mahlvorgänge heute"
+        "name": "Mahlungen heute"
       },
       "shots_today": {
         "name": "Shots heute"
       },
       "grinds_total": {
-        "name": "Mahlvorgänge gesamt"
+        "name": "Mahlungen gesamt"
       },
       "shots_total": {
         "name": "Shots gesamt"
       },
       "total_ground": {
-        "name": "Gesamt gemahlen"
+        "name": "Kaffee gemahlen"
       },
       "selected_recipe": {
-        "name": "Gewähltes Rezept"
+        "name": "Aktives Rezept"
       },
       "recipe_dose": {
-        "name": "Rezept Dosis"
+        "name": "Rezept In"
       },
       "recipe_target_yield": {
-        "name": "Rezept Zielausbeute"
+        "name": "Rezept Out"
       },
       "recipe_target_time": {
-        "name": "Rezept Zielbrühzeit"
+        "name": "Rezept Extraktionszeit"
       },
       "recipe_coarseness": {
         "name": "Rezept Mahlgrad"
       },
       "predicted_grind_size": {
-        "name": "Vorhergesagte Mahlgröße (GbS)"
+        "name": "Grind-by-Sync-Empfehlung"
       },
       "active_alerts": {
         "name": "Aktive Warnungen"
       },
       "last_download": {
-        "name": "Letzter Datenbankabruf"
+        "name": "Letzter Datenabruf"
       },
       "last_grind_recipe": {
-        "name": "Rezept letzter Mahlvorgang"
+        "name": "Rezept letzte Mahlung"
       },
       "last_grind_dose_deviation": {
-        "name": "Abweichung Mahlgewicht letzter Vorgang"
+        "name": "Δ In letzter Shot"
       },
       "last_shot_yield_deviation": {
-        "name": "Abweichung Ausbeute letzter Shot"
+        "name": "Δ Out letzter Shot"
       },
       "last_shot_time_deviation": {
-        "name": "Abweichung Brühzeit letzter Shot"
+        "name": "Δ Extraktionszeit letzter Shot"
       },
       "recipe_grinds": {
-        "name": "Mahlvorgänge {name}"
+        "name": "Mahlungen {name}"
       },
       "type_grinds": {
-        "name": "Mahlvorgänge {type}"
+        "name": "Mahlungen {type}"
       }
     }
   }

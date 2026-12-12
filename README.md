@@ -6,7 +6,8 @@ Die Mühle bietet auf ihrer Service-Webseite (`https://<ip>/`) einen Datenbank-E
 
 **Was sie kann:**
 
-- Mahlvorgänge und Shots der Sync Scale als Sensoren und Ereignisse (Gewicht, Dauer, Ausbeute, Brühzeit, Soll/Ist-Vergleich)
+- Mahlungen und Shots der Sync Scale als Sensoren und Ereignisse (In, Out, Extraktionszeit, Brew Ratio, Soll/Ist-Vergleich)
+- Langzeitstatistik ab der ersten Mahlung: Die Integration übernimmt die ganze Geschichte der Mühle in die Statistik von Home Assistant
 - Statistik pro Rezept mit eigenen Rezeptnamen, Dialog bei Rezeptänderungen
 - Warnungen der Mühle, gewähltes Rezept, Mahlgrad
 - Automatische Erkennung der Mühle im Netz
@@ -31,16 +32,16 @@ Bei jedem Abruf erzeugt die Mühle eine vollständige Kopie ihrer Datenbank. Ob 
 
 | Auslöser | Wann geeignet | Abrufe |
 |---|---|---|
-| [Zwischenstecker an der Mühle](#zwischenstecker-an-der-mühle-empfohlen) (empfohlen) | Mühle hängt an einem Zwischenstecker mit Strommessung | ca. 3 pro Mahlvorgang |
+| [Zwischenstecker an der Mühle](#zwischenstecker-an-der-mühle-empfohlen) (empfohlen) | Mühle hängt an einem Zwischenstecker mit Strommessung | ca. 3 pro Mahlung |
 | [Zwischenstecker an der Kaffeemaschine](#zwischenstecker-an-der-kaffeemaschine) | Mühle ohne eigenen Zwischenstecker, aber Kaffeemaschine mit Strommessung | ca. 3 pro Bezug, plus wenige Fehlauslöser |
 | [Bewegungsmelder](#bewegungsmelder) | weder Mühle noch Maschine messen Strom | abhängig von der Raumnutzung |
 | [Festes Intervall](#festes-intervall-nicht-empfohlen) (nicht empfohlen) | kein passender Sensor vorhanden | z. B. 96 pro Tag bei 15 min |
 
 Für alle Auslöser gilt:
 
-- Nach einem erkannten Mahlvorgang oder Bezug wird mehrmals abgerufen, weil die Shot-Daten der Sync Scale über die Mahlkönig-Cloud verzögert in die Mühle gelangen.
+- Nach einer erkannten Mahlung oder einem Bezug wird mehrmals abgerufen, weil die Shot-Daten der Sync Scale über die Mahlkönig-Cloud verzögert in die Mühle gelangen.
 - Unabhängig vom Auslöser wird **nie öfter als einmal pro Minute** abgerufen.
-- Auslöser und Werte lassen sich später unter *Konfigurieren → Auslöser für den Datenabruf* ändern. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, wann abgerufen wurde und wann der nächste Abruf geplant ist.
+- Auslöser und Werte lassen sich später unter *Konfigurieren → Auslöser für den Datenabruf* ändern. Der Diagnose-Sensor „Letzter Datenabruf“ zeigt, wann abgerufen wurde und wann der nächste Abruf geplant ist.
 
 ### Gemeinsame Felder
 
@@ -59,11 +60,11 @@ Die Mühle braucht im Standby nur wenige Watt, beim Mahlen mehrere hundert. Stei
 | Schwellwert | 50 W | zwischen Standby und Motorlast |
 | Mindestdauer | 0 s | für die Mühle normalerweise 0 (sofort reagieren) |
 
-Der Zwischenstecker sollte Änderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 s.
+Der Zwischenstecker sollte Änderungen **innerhalb weniger Sekunden** melden, denn eine Mahlung dauert oft nur 5–10 s.
 
 ### Zwischenstecker an der Kaffeemaschine
 
-Für alle, deren Mühle keinen eigenen Zwischenstecker hat, deren Siebträgermaschine aber an einem Zwischenstecker mit Strommessung hängt. Erkannt wird der **Bezug** – der Mahlvorgang davor steht dann bereits in der Datenbank der Mühle.
+Für alle, deren Mühle keinen eigenen Zwischenstecker hat, deren Siebträgermaschine aber an einem Zwischenstecker mit Strommessung hängt. Erkannt wird der **Bezug** – die Mahlung davor steht dann bereits in der Datenbank der Mühle.
 
 **So funktioniert die Erkennung:** Die Maschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach; die Leistung bleibt dann eine Minute oder länger **ohne Unterbrechung** hoch. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt. Danach wird wie bei der Mühle nach 30 Sekunden, 5 und 15 Minuten abgerufen.
 
@@ -99,11 +100,11 @@ Regelmäßiger Abruf unabhängig von der Nutzung, mindestens alle 120 s, Standar
 
 | Bereich | Entitäten |
 |---|---|
-| Ereignisse | `event` **Mahlvorgang**, **Shot** und **Rezeptänderung** – je ein Ereignis pro neuem Eintrag (ideal für Automationen) |
-| Letzter Mahlvorgang | Zeitpunkt, Rezept (Name), Mahlgewicht (g), Abweichung vom Soll (g), Mahldauer (s), Mahlscheibenabstand (µm); Attribute: Sollwerte der damals gültigen Rezeptversion, Erfolg, Auslöser, Grind-by-Sync |
-| Letzter Shot (Sync Scale) | Zeitpunkt des zugehörigen Mahlvorgangs*, Ausbeute (g), Brühzeit (s), Brühverhältnis (Ausbeute ÷ gemessenes Mahlgewicht), Abweichung von Zielausbeute und Zielbrühzeit |
-| Zähler | Mahlvorgänge heute/gesamt, Shots heute/gesamt, gesamt gemahlen (kg), **Mahlvorgänge pro Rezeptname und pro Typ** (mit „heute“ und Anteil in %) |
-| Rezept | gewähltes Rezept (Name; alle Rezepte als Attribut), Dosis, Zielausbeute, Zielbrühzeit, Mahlgrad, vorhergesagte Mahlgröße (GbS) |
+| Ereignisse | `event` **Mahlung**, **Shot** und **Rezeptänderung** – je ein Ereignis pro neuem Eintrag (ideal für Automationen) |
+| Letzte Mahlung | Zeitpunkt, Rezept (Name), In (g), Δ In zum Soll (g), Mahldauer (s), Scheibenabstand (µm); Attribute: Sollwerte der damals gültigen Rezeptversion, Erfolg, Auslöser, Grind-by-Sync |
+| Letzter Shot (Sync Scale) | Zeitpunkt der zugehörigen Mahlung*, Out (g), Extraktionszeit (s), Brew Ratio (Out ÷ In), Δ Out und Δ Extraktionszeit zum Rezept |
+| Zähler | Mahlungen heute/gesamt, Shots heute/gesamt, Kaffee gemahlen (kg), **Mahlungen pro Rezeptname und pro Typ** (Double, Single; mit „heute“ und Anteil in %) |
+| Rezept | aktives Rezept (Name; alle Rezepte als Attribut), Rezept In, Rezept Out, Rezept Extraktionszeit, Rezept Mahlgrad, Grind-by-Sync-Empfehlung |
 | Status | Binärsensor „Warnung“, Anzahl aktiver Warnungen, letzter Datenbankabruf |
 
 \* Shots haben in der Datenbank keinen eigenen Zeitstempel.
@@ -117,11 +118,25 @@ Die Mühle speichert für ihre Rezepte **keine Namen** und kennt nur die Plätze
 - **Namen vergeben:** *Konfigurieren → Rezeptnamen* zeigt alle Abschnitte mit Platz, Typ, Zeitraum und Anzahl. Namen lassen sich auch rückwirkend vergeben; bestehende Namen stehen zur Auswahl.
 - **Gleicher Name = gleiches Rezept:** Zieht ein Rezept auf einen anderen Platz um, bekommen beide Abschnitte denselben Namen und werden gemeinsam gezählt.
 - **Bei einer Änderung an der Mühle** erscheint unter *Einstellungen → Reparaturen* der Hinweis „Rezept geändert“. Er führt in einen Dialog, der das neue Rezept zeigt, einen passenden bestehenden Namen vorschlägt (gleicher Typ/Modus/Symbol, sonst gleicher Typ, sonst bisheriger Name des Platzes) und einen neuen Namen oder die Bestätigung eines bestehenden entgegennimmt. Zusätzlich löst das Ereignis „Rezeptänderung“ aus – z. B. für eine Push-Nachricht per Automation.
-- **Ohne Namen** heißt ein Rezept z. B. „Platz 2 · DoubleShot“ bzw. „Platz 1 · DoubleShot (bis 29.11.2026)“.
+- **Ohne Namen** heißt ein Rezept z. B. „Platz 2 · Double“ bzw. „Platz 1 · Double (bis 29.11.2026)“.
 
-**Zähler:** „Mahlvorgänge ‹Name›“ pro benanntem Rezept und pro aktuellem, unbenanntem Platz, außerdem „Mahlvorgänge ‹Typ›“ (DoubleShot, SingleShot …) nach dem Typ, der beim jeweiligen Mahlvorgang galt. Gezählt werden erfolgreiche Mahlvorgänge; Attribute enthalten „heute“, den Anteil in % und die zugehörigen Abschnitte. Weil die Zähler nur steigen, führt Home Assistant dafür Langzeitstatistiken (z. B. Statistik-Karte, Zeitraum „Woche“, Statistikart „Änderung“). Vorgänge, die die Mühle ohne Platz speichert (bei Siebträgererkennung beobachtet), bilden eigene Abschnitte „Ohne Platz“ und lassen sich ebenfalls benennen.
+**Zähler:** „Mahlungen ‹Name›“ pro benanntem Rezept und pro aktuellem, unbenanntem Platz, außerdem „Mahlungen ‹Typ›“ (Double, Single …) nach dem Typ, der bei der jeweiligen Mahlung galt. Gezählt werden erfolgreiche Mahlungen; Attribute enthalten „heute“, den Anteil in % und die zugehörigen Abschnitte. Weil die Zähler nur steigen, führt Home Assistant dafür Langzeitstatistiken (z. B. Statistik-Karte, Zeitraum „Woche“, Statistikart „Änderung“). Vorgänge, die die Mühle ohne Platz speichert (bei Siebträgererkennung beobachtet), bilden eigene Abschnitte „Ohne Platz“ und lassen sich ebenfalls benennen.
 
-Zu jedem Mahlvorgang liest die Integration außerdem die damals gültige Rezeptversion – für den Soll/Ist-Vergleich und den Verlauf des Mahlgrads.
+Zu jeder Mahlung liest die Integration außerdem die damals gültige Rezeptversion – für den Soll/Ist-Vergleich und den Verlauf des Mahlgrads.
+
+### Langzeitstatistik ab der ersten Mahlung
+
+Home Assistant zeichnet Sensorwerte erst ab der Einrichtung auf. Die Datenbank der Mühle reicht aber bis zur ersten Mahlung zurück. Die Integration übernimmt diese Geschichte deshalb als **externe Statistik** (stündliche Werte) und ergänzt sie bei jeder neuen Mahlung:
+
+| Statistik-ID `mahlkoenig_e64_local:<seriennummer>_…` | Inhalt |
+|---|---|
+| `grinds`, `shots` | Mahlungen und Shots (Zähler) |
+| `type_double`, `type_single`, … | Mahlungen pro Typ |
+| `recipe_<name>` | Mahlungen pro benanntem Rezept |
+| `in`, `out`, `shot_time`, `ratio` | In, Out, Extraktionszeit und Brew Ratio der Shots (Mittel, Minimum, Maximum pro Stunde) |
+| `disc_distance` | Scheibenabstand |
+
+In einer **Statistik-Diagramm-Karte** lassen sich diese Statistiken auswählen (Suche nach dem Namen der Mühle), z. B. mit Zeitraum „Woche“ und Statistikart „Änderung“ für Mahlungen pro Woche. Mahlungen ohne Zeitstempel (bei den allerersten Einträgen beobachtet) fehlen in der Statistik.
 
 ## Sicherheit
 
@@ -136,7 +151,7 @@ Zu jedem Mahlvorgang liest die Integration außerdem die damals gültige Rezeptv
 - **„Keine Verbindung zur Mühle“:** Ist die Mühle eingeschaltet und im WLAN (Display)? Stimmt die Adresse? Den genauen Grund schreibt die Integration als Warnung ins Protokoll (*Einstellungen → System → Protokolle*, Suche „mahlkoenig“).
 - **„Anmeldung abgelehnt“:** Besitzer-Passwort prüfen; ohne gesetztes Passwort das Feld leer lassen.
 - **Mühle erscheint nicht als „Entdeckt“:** Mühle aus- und wieder einschalten oder manuell einrichten.
-- **Bezüge an der Kaffeemaschine werden nicht erkannt:** Verlauf des Leistungssensors ansehen und Schwellwert oder Mindestdauer unter *Konfigurieren → Auslöser für den Datenabruf* anpassen; „Letzter Datenbankabruf“ zeigt, ob ein Abruf stattfand.
+- **Bezüge an der Kaffeemaschine werden nicht erkannt:** Verlauf des Leistungssensors ansehen und Schwellwert oder Mindestdauer unter *Konfigurieren → Auslöser für den Datenabruf* anpassen; „Letzter Datenabruf“ zeigt, ob ein Abruf stattfand.
 
 ## Technik
 

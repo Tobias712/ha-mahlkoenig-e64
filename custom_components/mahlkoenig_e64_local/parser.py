@@ -181,6 +181,35 @@ class RecipeUsage:
     today: int = 0
 
 
+def type_label(recipe_type: str | None) -> str:
+    """Short display name of a recipe type: "DoubleShot" -> "Double"."""
+    if not recipe_type:
+        return "?"
+    return (
+        recipe_type[:-4] if recipe_type.endswith("Shot") and len(recipe_type) > 4 else recipe_type
+    )
+
+
+@dataclass(slots=True)
+class HistoryPoint:
+    """One successful grind of the whole history, with its shot if there was one."""
+
+    time: datetime
+    segment_key: str | None
+    recipe_type: str | None
+    dose_g: float | None
+    disc_distance_um: float | None
+    yield_g: float | None = None
+    shot_time_s: float | None = None
+
+    @property
+    def ratio(self) -> float | None:
+        """Out / In."""
+        if self.yield_g and self.dose_g:
+            return round(self.yield_g / self.dose_g, 2)
+        return None
+
+
 @dataclass(slots=True)
 class RecipeSegment:
     """A period in which a recipe slot held one recipe.
@@ -203,9 +232,9 @@ class RecipeSegment:
     usage: RecipeUsage = field(default_factory=RecipeUsage)
 
     def default_label(self, current: bool) -> str:
-        """E.g. "Platz 1 · DoubleShot (bis 29.11.2026)"."""
+        """E.g. "Platz 1 · Double (bis 29.11.2026)"."""
         place = f"Platz {self.slot}" if self.slot else "Ohne Platz"
-        label = f"{place} · {self.recipe_type or '?'}"
+        label = f"{place} · {type_label(self.recipe_type)}"
         if not current and self.last_time is not None:
             label += f" (bis {self.last_time:%d.%m.%Y})"
         return label
@@ -244,6 +273,8 @@ class GrinderData:
     # Names chosen by the user per segment (the grinder stores none); filled in
     # by the integration from its options, not by the parser.
     segment_names: dict[str, str] = field(default_factory=dict)
+    # Every successful grind, oldest first (for the long-term statistics)
+    history: list[HistoryPoint] = field(default_factory=list)
 
     def is_current(self, key: str) -> bool:
         """True if the segment is what its slot holds now."""
@@ -599,6 +630,39 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
             )
         )
     data.brews_total = conn.execute("SELECT COUNT(*) FROM brew_events").fetchone()[0]
+
+    # Whole history of successful grinds with their (latest) shot
+    for row in conn.execute(
+        """
+        SELECT g.grind_id, g.grind_date_time, g.grind_weight, g.grind_ddd,
+               d.recipe_type_id,
+               (SELECT b.brew_mass FROM brew_events b WHERE b.grind_id = g.grind_id
+                ORDER BY b.brew_id DESC LIMIT 1) AS brew_mass,
+               (SELECT b.brew_duration FROM brew_events b WHERE b.grind_id = g.grind_id
+                ORDER BY b.brew_id DESC LIMIT 1) AS brew_duration
+        FROM grind_log g LEFT JOIN recipe_data d ON d.recipe_data_id = g.recipe_data_id
+        WHERE g.grind_successfull
+        ORDER BY g.grind_id
+        """
+    ):
+        grind_time = _parse_time(row["grind_date_time"])
+        if grind_time is None:
+            continue
+        key = grind_segment.get(row["grind_id"])
+        segment = data.segments.get(key) if key else None
+        data.history.append(
+            HistoryPoint(
+                time=grind_time,
+                segment_key=key,
+                # same source as the type counters
+                recipe_type=(segment.recipe_type if segment else None)
+                or recipe_types.get(row["recipe_type_id"]),
+                dose_g=_mg_to_g(row["grind_weight"]) or None,
+                disc_distance_um=round(row["grind_ddd"] / 10, 1) if row["grind_ddd"] else None,
+                yield_g=_mg_to_g(row["brew_mass"]) or None,
+                shot_time_s=_ms_to_s(row["brew_duration"]) or None,
+            )
+        )
 
     # Active alerts: a row with alert_active = 1 is cleared by a later row whose
     # alert_related_id points to it.
