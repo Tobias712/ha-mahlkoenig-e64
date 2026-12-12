@@ -117,6 +117,10 @@ views:
 
 Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist) – ist eine neuere Mahlung da, deren Shot-Daten noch fehlen, erscheinen ein Hinweis und die Schaltfläche **Jetzt abrufen** (nur bei Rezepten mit Grind-by-Sync, siehe unten) –, Tageszähler (Warnungen nur, wenn aktiv) und Langzeitstatistik (Mahlungen pro Tag und Woche nach Rezept und Typ, Tagesmittel für Out, Extraktionszeit, Brew Ratio und Scheibenabstand).
 
+![Kaffee-Ansicht: aktuelles Rezept, letzter Shot und Tageszähler](docs/screenshots/kaffee-rezept-und-shot.png)
+
+![Kaffee-Ansicht: Langzeitstatistik](docs/screenshots/kaffee-langzeit.png)
+
 ## Entitäten
 
 | Bereich | Entitäten |
