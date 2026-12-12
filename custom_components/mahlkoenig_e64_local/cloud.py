@@ -6,9 +6,10 @@ grinder. This module only reads. Every request goes through ``_request``,
 which refuses any path that is not in ``READ_PATHS`` (some read endpoints of
 the cloud are POST queries, so the HTTP method alone does not tell).
 
-Endpoints, request bodies and field names were taken from
-github.com/ressl/mahlkoenig-e64-ws (MIT License, Copyright (c) 2026 Robert
-Ressl). The cloud API is not documented by Mahlkönig and may change.
+Based on the cloud client of github.com/ressl/mahlkoenig-e64-ws
+(MIT License, Copyright (c) 2026 Robert Ressl): endpoints, request bodies,
+field names and the login flow. Full license text in THIRD_PARTY_NOTICES.md
+next to this file. The cloud API is not documented by Mahlkönig and may change.
 
 No Home Assistant imports, so the module can be tested on its own.
 """
