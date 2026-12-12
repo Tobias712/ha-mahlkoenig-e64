@@ -115,7 +115,7 @@ views:
       # device_id: …   nur nötig bei mehreren Mühlen
 ```
 
-Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist) – ist eine neuere Mahlung da, deren Shot-Daten noch fehlen, erscheinen ein Hinweis und die Schaltfläche **Jetzt abrufen** –, Tageszähler (Warnungen nur, wenn aktiv) und Langzeitstatistik (Mahlungen pro Tag und Woche nach Rezept und Typ, Tagesmittel für Out, Extraktionszeit, Brew Ratio und Scheibenabstand).
+Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist) – ist eine neuere Mahlung da, deren Shot-Daten noch fehlen, erscheinen ein Hinweis und die Schaltfläche **Jetzt abrufen** (nur bei Rezepten mit Grind-by-Sync, siehe unten) –, Tageszähler (Warnungen nur, wenn aktiv) und Langzeitstatistik (Mahlungen pro Tag und Woche nach Rezept und Typ, Tagesmittel für Out, Extraktionszeit, Brew Ratio und Scheibenabstand).
 
 ## Entitäten
 
@@ -126,10 +126,12 @@ Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist) – ist ein
 | Letzter Shot (Sync Scale) | Zeitpunkt der zugehörigen Mahlung*, Out (g), Extraktionszeit (s), Brew Ratio (Out ÷ In), Δ Out und Δ Extraktionszeit zum Rezept |
 | Zähler | Mahlungen heute/gesamt, Shots heute/gesamt, Kaffee gemahlen (kg), **Mahlungen pro Rezeptname und pro Typ** (Double, Single; mit „heute“ und Anteil in %) |
 | Rezept | aktives Rezept (Name; alle Rezepte als Attribut), Rezept In, Rezept Out, Rezept Extraktionszeit, Rezept Mahlgrad, Grind-by-Sync-Empfehlung |
-| Status | Binärsensor „Warnung“, Binärsensor **„Shot-Daten ausstehend“** (letzte Mahlung neuer als der letzte Shot), Anzahl aktiver Warnungen, letzter Datenbankabruf |
+| Status | Binärsensor „Warnung“, Binärsensor **„Shot-Daten ausstehend“** (letzte Mahlung mit Grind-by-Sync neuer als der letzte Shot), Anzahl aktiver Warnungen, letzter Datenbankabruf |
 | Steuerung | Taste **„Daten jetzt abrufen“** – lädt die Datenbank sofort (höchstens einmal pro Minute), z. B. wenn die automatische Erkennung einen Bezug verpasst hat; auch in Automationen nutzbar (`button.press`) |
 
 \* Shots haben in der Datenbank keinen eigenen Zeitstempel.
+
+**Shot-Daten nur mit Grind-by-Sync:** Die Mühle übernimmt Shots der Sync Scale praktisch nur für Mahlungen, bei denen im Rezept Grind-by-Sync aktiv war (im getesteten Setup 105 von 139 Mahlungen mit, 2 von 47 ohne Grind-by-Sync). Zu einer Mahlung ohne Grind-by-Sync wartet die Integration deshalb nicht auf Shot-Daten.
 
 Seriennummer, Modell und Firmware stehen in den Geräteinformationen (Firmware wird täglich aktualisiert). Keine Live-Werte während des Mahlens, keine Steuerung – die Integration liest nur.
 

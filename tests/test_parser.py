@@ -189,9 +189,16 @@ def test_shot_pending() -> None:
         data.recent_grinds[-1], grind_id=5, time=data.recent_grinds[-1].time + timedelta(minutes=3)
     )
     data.recent_grinds.append(newer)
+    assert data.shot_pending is newer.gbs_enabled
+    newer = replace(newer, gbs_enabled=True)
+    data.recent_grinds[-1] = newer
     assert data.shot_pending is True
+    # Without Grind-by-Sync the scale sends no shot data.
+    data.recent_grinds[-1] = replace(newer, gbs_enabled=False)
+    assert data.shot_pending is False
+    data.recent_grinds[-1] = newer
     # A failed grind never waits for a shot.
     data.recent_grinds[-1] = replace(newer, successful=False)
     assert data.shot_pending is False
     data.recent_brews.clear()
-    assert data.shot_pending is True
+    assert data.shot_pending is data.recent_grinds[-2].gbs_enabled

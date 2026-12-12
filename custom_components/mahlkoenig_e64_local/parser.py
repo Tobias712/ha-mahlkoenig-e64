@@ -335,13 +335,15 @@ class GrinderData:
 
     @property
     def shot_pending(self) -> bool:
-        """True if the newest successful grind has no shot data yet.
+        """True if the newest successful grind still waits for its shot data.
 
         The Sync Scale reports a shot only after it ended, so a grind can be
-        newer than the last shot for a while (or for good, without a shot).
+        newer than the last shot for a while. Shot data practically only
+        arrive for recipes with Grind-by-Sync (real database: 105 of 139
+        grinds with it, 2 of 47 without), so grinds without it wait for none.
         """
         grind = next((g for g in reversed(self.recent_grinds) if g.successful), None)
-        if grind is None or grind.time is None:
+        if grind is None or grind.time is None or not grind.gbs_enabled:
             return False
         brew = self.last_brew
         if brew is None or brew.grind_time is None:

@@ -47,6 +47,7 @@ assert.ok(json.includes("Aktuelles Rezept"));
 assert.ok(json.includes("sensor.renamed_last_shot_dose"));
 assert.ok(!json.includes('"entity":"sensor.renamed_last_grind_weight"'), "In tile must come from the shot");
 assert.ok(json.includes("Shot-Daten der Waage folgen"), "hint for a newer grind");
+assert.ok(json.includes("ohne Grind-by-Sync"), "hint for grinds without Grind-by-Sync");
 const cards = view.sections.flatMap((s) => s.cards);
 const graphs = cards.filter((c) => c.type === "statistics-graph");
 assert.deepEqual(graphs[0].entities, [{ entity: "mahlkoenig_e64_local:a1b2c3_recipe_espresso", name: "Espresso" }]);

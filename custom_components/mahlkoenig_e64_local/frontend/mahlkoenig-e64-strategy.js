@@ -30,6 +30,7 @@ const TEXT = {
     pending: "Neue Mahlung",
     pendingTail: "Shot-Daten der Waage folgen",
     refresh: "Jetzt abrufen",
+    noGbs: "ohne Grind-by-Sync, daher keine Shot-Daten",
     in: "In (Kaffee)",
     dIn: "Δ In",
     out: "Out (Getränk)",
@@ -72,6 +73,7 @@ const TEXT = {
     pending: "New grind",
     pendingTail: "shot data from the scale will follow",
     refresh: "Fetch now",
+    noGbs: "without Grind-by-Sync, so no shot data",
     in: "In (coffee)",
     dIn: "Δ In",
     out: "Out (beverage)",
@@ -235,7 +237,8 @@ async function buildView(config, hass) {
       ? `{% if as_timestamp(states('${e.last_grind_time}'), 0) > as_timestamp(states('${e.last_shot_time}'), 0) %}` +
         `<br>⏳ ${t.pending} {{ as_timestamp(states('${e.last_grind_time}'), 0) | timestamp_custom('%H:%M') }}` +
         `${e.last_grind_recipe ? ` · {{ states('${e.last_grind_recipe}') }}` : ""}` +
-        `${e.last_grind_weight ? ` · ${fmt(e.last_grind_weight, 2)} g` : ""} – ${t.pendingTail}{% endif %}`
+        `${e.last_grind_weight ? ` · ${fmt(e.last_grind_weight, 2)} g` : ""} – ` +
+        `{% if state_attr('${e.last_grind_time}', 'grind_by_sync') == false %}${t.noGbs}{% else %}${t.pendingTail}{% endif %}{% endif %}`
       : "";
   const shotHeading =
     `### ☕ ${t.lastShot} „{{ states('${shotRecipe}') }}“\n` +
