@@ -28,6 +28,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, Home
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import (
+    async_call_later,
     async_track_point_in_utc_time,
     async_track_state_change_event,
 )
@@ -36,7 +37,10 @@ from homeassistant.util import dt as dt_util
 
 from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import (
+    CONDITION_GRACE,
+    CONF_CONDITION_ENTITY,
     CONF_KNOWN_SEGMENTS,
+    CONF_MIN_DURATION,
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
@@ -44,6 +48,9 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SEGMENT_NAMES,
     CONF_TRIGGER_MODE,
+    DEFAULT_MACHINE_MIN_DURATION,
+    DEFAULT_MACHINE_THRESHOLD,
+    DEFAULT_MIN_DURATION,
     DEFAULT_POWER_THRESHOLD,
     DEFAULT_SAFETY_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
@@ -58,9 +65,11 @@ from .const import (
     MOTION_FOLLOW_UPS,
     POWER_FOLLOW_UPS,
     TRIGGER_INTERVAL,
+    TRIGGER_MACHINE,
     TRIGGER_MOTION,
     TRIGGER_POWER,
 )
+from .detector import Action, SustainedLoadDetector
 from .parser import DatabaseError, GrinderData, SchemaError, parse_database
 
 _LOGGER = logging.getLogger(__name__)
@@ -115,6 +124,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         self._scheduled: dict[datetime, CALLBACK_TYPE] = {}
         self._listeners: list[CALLBACK_TYPE] = []
         self._last_motion_trigger: datetime | None = None
+        self._condition_entity: str | None = None
         # Segments that appeared with the latest refresh (read by the event entity)
         self.new_segments: list[str] = []
 
@@ -200,26 +210,88 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
     def async_setup_triggers(self) -> None:
         """Start listening to the configured trigger entity."""
         options = self.config_entry.options
-        if self.trigger_mode == TRIGGER_POWER and (entity := options.get(CONF_POWER_ENTITY)):
-            threshold = float(options.get(CONF_POWER_THRESHOLD, DEFAULT_POWER_THRESHOLD))
+        self._condition_entity = options.get(CONF_CONDITION_ENTITY) or None
+        if self.trigger_mode in (TRIGGER_POWER, TRIGGER_MACHINE) and (
+            entity := options.get(CONF_POWER_ENTITY)
+        ):
+            machine = self.trigger_mode == TRIGGER_MACHINE
+            detector = SustainedLoadDetector(
+                threshold_w=float(
+                    options.get(
+                        CONF_POWER_THRESHOLD,
+                        DEFAULT_MACHINE_THRESHOLD if machine else DEFAULT_POWER_THRESHOLD,
+                    )
+                ),
+                min_duration_s=float(
+                    options.get(
+                        CONF_MIN_DURATION,
+                        DEFAULT_MACHINE_MIN_DURATION if machine else DEFAULT_MIN_DURATION,
+                    )
+                ),
+            )
             self._listeners.append(
-                async_track_state_change_event(self.hass, [entity], self._power_listener(threshold))
+                async_track_state_change_event(
+                    self.hass, [entity], self._power_listener(entity, detector)
+                )
             )
         elif self.trigger_mode == TRIGGER_MOTION and (entity := options.get(CONF_MOTION_ENTITY)):
             self._listeners.append(
                 async_track_state_change_event(self.hass, [entity], self._handle_motion)
             )
 
-    def _power_listener(self, threshold: float) -> Callable[[Event[EventStateChangedData]], None]:
+    def _condition_ok(self) -> bool:
+        """True without a condition, or if its entity is on or was on recently."""
+        if not self._condition_entity:
+            return True
+        state = self.hass.states.get(self._condition_entity)
+        if state is None:
+            return True  # entity missing: do not block the downloads
+        if state.state == STATE_ON:
+            return True
+        return dt_util.utcnow() - state.last_changed < CONDITION_GRACE
+
+    def _power_listener(
+        self, entity_id: str, detector: SustainedLoadDetector
+    ) -> Callable[[Event[EventStateChangedData]], None]:
+        cancel_check: CALLBACK_TYPE | None = None
+
+        def _fire(reason: str) -> None:
+            if self._condition_ok():
+                _LOGGER.debug("Load detected (%s), scheduling downloads", reason)
+                self._schedule_downloads(POWER_FOLLOW_UPS)
+            else:
+                _LOGGER.debug("Load detected (%s) but condition not met", reason)
+
+        @callback
+        def _check(_now: datetime) -> None:
+            nonlocal cancel_check
+            cancel_check = None
+            # Re-read the state: a plug that reports only on change may not
+            # have sent a new value while the load stayed on.
+            current = _as_float(self.hass.states.get(entity_id))
+            now = dt_util.utcnow()
+            if detector.update(current, now) == Action.TRIGGER or detector.check(now):
+                _fire("sustained")
+
         @callback
         def _handle(event: Event[EventStateChangedData]) -> None:
-            new = _as_float(event.data["new_state"])
-            old = _as_float(event.data["old_state"])
-            # Rising edge: the grinder motor started.
-            if new is not None and new >= threshold and (old is None or old < threshold):
-                _LOGGER.debug("Grind detected via power (%.0f W)", new)
-                self._schedule_downloads(POWER_FOLLOW_UPS)
+            nonlocal cancel_check
+            action = detector.update(_as_float(event.data["new_state"]), dt_util.utcnow())
+            if action == Action.TRIGGER:
+                _fire("power")
+            elif action == Action.SCHEDULE_CHECK:
+                if cancel_check:
+                    cancel_check()
+                cancel_check = async_call_later(self.hass, detector.min_duration_s, _check)
+            elif action == Action.CANCEL_CHECK and cancel_check:
+                cancel_check()
+                cancel_check = None
 
+        def _stop() -> None:
+            if cancel_check:
+                cancel_check()
+
+        self._listeners.append(_stop)
         return _handle
 
     @callback
@@ -229,6 +301,8 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         if new_state is None or new_state.state != STATE_ON:
             return
         if old_state is not None and old_state.state == STATE_ON:
+            return
+        if not self._condition_ok():
             return
         now = dt_util.utcnow()
         if self._last_motion_trigger and now - self._last_motion_trigger < MOTION_COOLDOWN:

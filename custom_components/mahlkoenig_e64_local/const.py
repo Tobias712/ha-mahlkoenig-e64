@@ -11,14 +11,28 @@ CONF_CERT_FINGERPRINT: Final = "cert_fingerprint"
 
 # Options: how downloads are triggered
 CONF_TRIGGER_MODE: Final = "trigger_mode"
-TRIGGER_POWER: Final = "power"
+TRIGGER_POWER: Final = "power"  # power plug on the grinder
+TRIGGER_MACHINE: Final = "machine"  # power plug on the espresso machine
 TRIGGER_MOTION: Final = "motion"
 TRIGGER_INTERVAL: Final = "interval"
-TRIGGER_MODES: Final = (TRIGGER_POWER, TRIGGER_MOTION, TRIGGER_INTERVAL)
+TRIGGER_MODES: Final = (TRIGGER_POWER, TRIGGER_MACHINE, TRIGGER_MOTION, TRIGGER_INTERVAL)
 
 CONF_POWER_ENTITY: Final = "power_entity"
 CONF_POWER_THRESHOLD: Final = "power_threshold"
 DEFAULT_POWER_THRESHOLD: Final = 50  # W; standby is a few W, the motor several 100 W
+
+# Minimum time the power must stay above the threshold without interruption.
+CONF_MIN_DURATION: Final = "min_duration"
+DEFAULT_MIN_DURATION: Final = 0  # grinder plug: every rise is a grind
+# Espresso machine: keep-warm pulses last ~10 s, reheating after a shot 1-4 min
+# (values from a tested setup, see detector.py)
+DEFAULT_MACHINE_THRESHOLD: Final = 100
+DEFAULT_MACHINE_MIN_DURATION: Final = 45
+
+# Optional condition: only react while this entity is on (e.g. presence in the
+# kitchen, or the espresso machine's switch). "Recently on" counts too.
+CONF_CONDITION_ENTITY: Final = "condition_entity"
+CONDITION_GRACE: Final = timedelta(minutes=5)
 
 CONF_MOTION_ENTITY: Final = "motion_entity"
 

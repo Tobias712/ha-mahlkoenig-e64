@@ -34,32 +34,38 @@
       },
       "trigger": {
         "title": "Wie sollen die Daten abgerufen werden?",
-        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie ihrer Datenbank. Ob diese Kopie im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker mit Strommessung (empfohlen):** Abruf nur, wenn die Mühle tatsächlich mahlt, plus zwei Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Bewegungsmelder (zweitbeste Wahl):** Abruf, wenn im Raum der Mühle Bewegung erkannt wird. Löst auch Abrufe ohne Mahlvorgang aus.\n- **Festes Intervall (nicht empfohlen):** Regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
+        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie. Ob diese im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker an der Mühle (empfohlen):** Abruf, sobald die Mühle mahlt, plus Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Zwischenstecker an der Kaffeemaschine:** Abruf, wenn die Maschine nach einem Bezug nachheizt. Gut, wenn die Mühle keinen eigenen Zwischenstecker hat.\n- **Bewegungsmelder:** Abruf bei Bewegung im Raum der Mühle, optional nur, solange z. B. die Kaffeemaschine an ist.\n- **Festes Intervall (nicht empfohlen):** regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
         "data": {
           "trigger_mode": "Auslöser"
         }
       },
       "power": {
-        "title": "Zwischenstecker mit Strommessung",
-        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die Mühle hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der Schwellwert sollte dazwischen liegen.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab, falls ein Mahlvorgang verpasst wurde.",
+        "title": "Zwischenstecker an der Mühle",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Mühle** hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der **Schwellwert** sollte dazwischen liegen (Vorschlag 50 W). Die **Mindestdauer** bleibt für die Mühle normalerweise bei 0 s.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Optional reagiert die Integration nur, solange die **Bedingung** (z. B. ein Anwesenheitssensor) an ist oder in den letzten 5 Minuten an war. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab, falls etwas verpasst wurde.",
         "data": {
           "power_entity": "Leistungssensor",
-          "power_threshold": "Schwellwert Mahlen",
+          "power_threshold": "Schwellwert",
+          "min_duration": "Mindestdauer",
+          "condition_entity": "Bedingung (optional)",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
-          "power_threshold": "Leistung über diesem Wert gilt als Mahlvorgang.",
+          "power_threshold": "Leistung ab diesem Wert gilt als Last.",
+          "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
+          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
       "motion": {
         "title": "Bewegungsmelder",
-        "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab.",
+        "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Mit einer **Bedingung** reagiert die Integration nur, solange z. B. die Kaffeemaschine eingeschaltet ist (Schalter des Zwischensteckers) – das spart Abrufe, wenn jemand die Küche ohne Kaffee betritt. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab.",
         "data": {
           "motion_entity": "Bewegungs-/Präsenzmelder",
+          "condition_entity": "Bedingung (optional)",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
+          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. der Schalter des Zwischensteckers der Kaffeemaschine.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
@@ -68,6 +74,23 @@
         "description": "**Achtung:** Bei festem Intervall wird die Datenbank unabhängig von der Nutzung abgerufen – bei 15 Minuten rund 96 Mal pro Tag, bei 2 Minuten 720 Mal. Nur verwenden, wenn weder Zwischenstecker noch Bewegungsmelder zur Verfügung stehen.",
         "data": {
           "scan_interval": "Intervall"
+        }
+      },
+      "machine": {
+        "title": "Zwischenstecker an der Kaffeemaschine",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Kaffeemaschine** hängt.\n\n**So wird ein Bezug erkannt:** Eine Siebträgermaschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach – dann bleibt die Leistung eine Minute oder länger **ohne Unterbrechung** über dem Standby. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt.\n\n**Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s): Warmhalten = Impulse von 300–1.100 W für ca. 10 s, danach ca. 2 W; nach einem Bezug 1–4 Minuten durchgehend 160–1.300 W. Daraus die Vorschläge **100 W** und **45 s**. Prüfe den Verlauf deines Sensors in der Verlaufsansicht und passe die Werte an, wenn deine Maschine anders heizt.\n\n**Grenzen:** Das Aufheizen nach dem Einschalten sowie Milchschäumen oder Heißwasser lösen ebenfalls Abrufe aus. Mit einer **Bedingung** (z. B. Anwesenheitssensor in der Küche) lassen sich Abrufe beim automatischen Einschalten am Morgen vermeiden. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, ob jeder Bezug erkannt wird.",
+        "data": {
+          "power_entity": "Leistungssensor",
+          "power_threshold": "Schwellwert",
+          "min_duration": "Mindestdauer",
+          "condition_entity": "Bedingung (optional)",
+          "safety_interval": "Sicherheitsintervall"
+        },
+        "data_description": {
+          "power_threshold": "Leistung ab diesem Wert gilt als Last.",
+          "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
+          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
+          "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       }
     },
@@ -95,32 +118,38 @@
       },
       "trigger": {
         "title": "Wie sollen die Daten abgerufen werden?",
-        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie ihrer Datenbank. Ob diese Kopie im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker mit Strommessung (empfohlen):** Abruf nur, wenn die Mühle tatsächlich mahlt, plus zwei Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Bewegungsmelder (zweitbeste Wahl):** Abruf, wenn im Raum der Mühle Bewegung erkannt wird. Löst auch Abrufe ohne Mahlvorgang aus.\n- **Festes Intervall (nicht empfohlen):** Regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
+        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie. Ob diese im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker an der Mühle (empfohlen):** Abruf, sobald die Mühle mahlt, plus Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Zwischenstecker an der Kaffeemaschine:** Abruf, wenn die Maschine nach einem Bezug nachheizt. Gut, wenn die Mühle keinen eigenen Zwischenstecker hat.\n- **Bewegungsmelder:** Abruf bei Bewegung im Raum der Mühle, optional nur, solange z. B. die Kaffeemaschine an ist.\n- **Festes Intervall (nicht empfohlen):** regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
         "data": {
           "trigger_mode": "Auslöser"
         }
       },
       "power": {
-        "title": "Zwischenstecker mit Strommessung",
-        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die Mühle hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der Schwellwert sollte dazwischen liegen.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab, falls ein Mahlvorgang verpasst wurde.",
+        "title": "Zwischenstecker an der Mühle",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Mühle** hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der **Schwellwert** sollte dazwischen liegen (Vorschlag 50 W). Die **Mindestdauer** bleibt für die Mühle normalerweise bei 0 s.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Optional reagiert die Integration nur, solange die **Bedingung** (z. B. ein Anwesenheitssensor) an ist oder in den letzten 5 Minuten an war. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab, falls etwas verpasst wurde.",
         "data": {
           "power_entity": "Leistungssensor",
-          "power_threshold": "Schwellwert Mahlen",
+          "power_threshold": "Schwellwert",
+          "min_duration": "Mindestdauer",
+          "condition_entity": "Bedingung (optional)",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
-          "power_threshold": "Leistung über diesem Wert gilt als Mahlvorgang.",
+          "power_threshold": "Leistung ab diesem Wert gilt als Last.",
+          "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
+          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
       "motion": {
         "title": "Bewegungsmelder",
-        "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab.",
+        "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Mit einer **Bedingung** reagiert die Integration nur, solange z. B. die Kaffeemaschine eingeschaltet ist (Schalter des Zwischensteckers) – das spart Abrufe, wenn jemand die Küche ohne Kaffee betritt. Das **Sicherheitsintervall** ruft zusätzlich in diesem Abstand ab.",
         "data": {
           "motion_entity": "Bewegungs-/Präsenzmelder",
+          "condition_entity": "Bedingung (optional)",
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
+          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. der Schalter des Zwischensteckers der Kaffeemaschine.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
@@ -134,6 +163,23 @@
       "recipe_names": {
         "title": "Rezeptnamen",
         "description": "Die Mühle speichert für ihre Rezepte keine Namen und kennt nur die Plätze 1–6. Jede Zeile ist ein Zeitraum, in dem ein Platz ein bestimmtes Rezept hatte; ein neuer Zeitraum beginnt, wenn sich Typ, Modus oder Symbol des Platzes ändern. Wähle einen Namen oder tippe einen neuen ein.\n\n**Gleicher Name = gleiches Rezept:** Gib einem Rezept, das auf einen anderen Platz umgezogen ist, denselben Namen – dann wird seine Statistik zusammengezählt. Leere Felder zeigen die Standardbezeichnung."
+      },
+      "machine": {
+        "title": "Zwischenstecker an der Kaffeemaschine",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die **Kaffeemaschine** hängt.\n\n**So wird ein Bezug erkannt:** Eine Siebträgermaschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach – dann bleibt die Leistung eine Minute oder länger **ohne Unterbrechung** über dem Standby. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt.\n\n**Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s): Warmhalten = Impulse von 300–1.100 W für ca. 10 s, danach ca. 2 W; nach einem Bezug 1–4 Minuten durchgehend 160–1.300 W. Daraus die Vorschläge **100 W** und **45 s**. Prüfe den Verlauf deines Sensors in der Verlaufsansicht und passe die Werte an, wenn deine Maschine anders heizt.\n\n**Grenzen:** Das Aufheizen nach dem Einschalten sowie Milchschäumen oder Heißwasser lösen ebenfalls Abrufe aus. Mit einer **Bedingung** (z. B. Anwesenheitssensor in der Küche) lassen sich Abrufe beim automatischen Einschalten am Morgen vermeiden. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, ob jeder Bezug erkannt wird.",
+        "data": {
+          "power_entity": "Leistungssensor",
+          "power_threshold": "Schwellwert",
+          "min_duration": "Mindestdauer",
+          "condition_entity": "Bedingung (optional)",
+          "safety_interval": "Sicherheitsintervall"
+        },
+        "data_description": {
+          "power_threshold": "Leistung ab diesem Wert gilt als Last.",
+          "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
+          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
+          "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
+        }
       }
     },
     "abort": {
@@ -143,8 +189,9 @@
   "selector": {
     "trigger_mode": {
       "options": {
-        "power": "Zwischenstecker mit Strommessung (empfohlen)",
-        "motion": "Bewegungsmelder im Raum (zweitbeste Wahl)",
+        "power": "Zwischenstecker an der Mühle (empfohlen)",
+        "machine": "Zwischenstecker an der Kaffeemaschine",
+        "motion": "Bewegungsmelder im Raum",
         "interval": "Festes Intervall (nicht empfohlen)"
       }
     }

@@ -16,7 +16,9 @@ from homeassistant.helpers import issue_registry as ir, selector
 from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import (
     CONF_CERT_FINGERPRINT,
+    CONF_CONDITION_ENTITY,
     CONF_KNOWN_SEGMENTS,
+    CONF_MIN_DURATION,
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
@@ -24,6 +26,9 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SEGMENT_NAMES,
     CONF_TRIGGER_MODE,
+    DEFAULT_MACHINE_MIN_DURATION,
+    DEFAULT_MACHINE_THRESHOLD,
+    DEFAULT_MIN_DURATION,
     DEFAULT_POWER_THRESHOLD,
     DEFAULT_SAFETY_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
@@ -34,6 +39,7 @@ from .const import (
     MIN_SAFETY_INTERVAL,
     MIN_SCAN_INTERVAL,
     TRIGGER_INTERVAL,
+    TRIGGER_MACHINE,
     TRIGGER_MODES,
     TRIGGER_MOTION,
     TRIGGER_POWER,
@@ -109,8 +115,22 @@ def _safety_field(current: Mapping[str, Any]) -> dict[Any, Any]:
     }
 
 
-def _power_schema(current: Mapping[str, Any]) -> vol.Schema:
-    entity = current.get(CONF_POWER_ENTITY)
+def _condition_field(current: Mapping[str, Any], domains: list[str]) -> dict[Any, Any]:
+    entity = current.get(CONF_CONDITION_ENTITY)
+    return {
+        vol.Optional(
+            CONF_CONDITION_ENTITY, **({"default": entity} if entity else {})
+        ): selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
+    }
+
+
+def _power_schema(current: Mapping[str, Any], mode: str) -> vol.Schema:
+    """Grinder plug (mode power) or espresso machine plug (mode machine)."""
+    machine = mode == TRIGGER_MACHINE
+    same_mode = current.get(CONF_TRIGGER_MODE) == mode
+    threshold = current.get(CONF_POWER_THRESHOLD) if same_mode else None
+    duration = current.get(CONF_MIN_DURATION) if same_mode else None
+    entity = current.get(CONF_POWER_ENTITY) if same_mode else None
     return vol.Schema(
         {
             vol.Required(
@@ -120,22 +140,40 @@ def _power_schema(current: Mapping[str, Any]) -> vol.Schema:
             ),
             vol.Required(
                 CONF_POWER_THRESHOLD,
-                default=current.get(CONF_POWER_THRESHOLD, DEFAULT_POWER_THRESHOLD),
+                default=threshold
+                if threshold is not None
+                else (DEFAULT_MACHINE_THRESHOLD if machine else DEFAULT_POWER_THRESHOLD),
             ): selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=5,
-                    max=2000,
+                    max=3000,
                     step=5,
                     unit_of_measurement="W",
                     mode=selector.NumberSelectorMode.BOX,
                 )
             ),
+            vol.Required(
+                CONF_MIN_DURATION,
+                default=duration
+                if duration is not None
+                else (DEFAULT_MACHINE_MIN_DURATION if machine else DEFAULT_MIN_DURATION),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0,
+                    max=600,
+                    step=5,
+                    unit_of_measurement="s",
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            ),
+            **_condition_field(current if same_mode else {}, ["binary_sensor", "input_boolean"]),
             **_safety_field(current),
         }
     )
 
 
 def _motion_schema(current: Mapping[str, Any]) -> vol.Schema:
+    same_mode = current.get(CONF_TRIGGER_MODE) == TRIGGER_MOTION
     entity = current.get(CONF_MOTION_ENTITY)
     return vol.Schema(
         {
@@ -146,6 +184,9 @@ def _motion_schema(current: Mapping[str, Any]) -> vol.Schema:
                     domain="binary_sensor",
                     device_class=["motion", "occupancy", "presence"],
                 )
+            ),
+            **_condition_field(
+                current if same_mode else {}, ["switch", "binary_sensor", "input_boolean"]
             ),
             **_safety_field(current),
         }
@@ -174,15 +215,18 @@ def _interval_schema(current: Mapping[str, Any]) -> vol.Schema:
 def _clean_options(mode: str, user_input: Mapping[str, Any]) -> dict[str, Any]:
     """Keep only the options that belong to the chosen mode, with proper types."""
     options: dict[str, Any] = {CONF_TRIGGER_MODE: mode}
-    if mode == TRIGGER_POWER:
+    if mode in (TRIGGER_POWER, TRIGGER_MACHINE):
         options[CONF_POWER_ENTITY] = user_input[CONF_POWER_ENTITY]
         options[CONF_POWER_THRESHOLD] = float(user_input[CONF_POWER_THRESHOLD])
-        options[CONF_SAFETY_INTERVAL] = int(user_input[CONF_SAFETY_INTERVAL])
+        options[CONF_MIN_DURATION] = int(user_input[CONF_MIN_DURATION])
     elif mode == TRIGGER_MOTION:
         options[CONF_MOTION_ENTITY] = user_input[CONF_MOTION_ENTITY]
-        options[CONF_SAFETY_INTERVAL] = int(user_input[CONF_SAFETY_INTERVAL])
     else:
         options[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
+    if mode != TRIGGER_INTERVAL:
+        options[CONF_SAFETY_INTERVAL] = int(user_input[CONF_SAFETY_INTERVAL])
+        if condition := user_input.get(CONF_CONDITION_ENTITY):
+            options[CONF_CONDITION_ENTITY] = condition
     return options
 
 
@@ -214,7 +258,18 @@ class _TriggerSteps:
         if user_input is not None:
             return await self._finish_triggers(_clean_options(TRIGGER_POWER, user_input))
         return self.async_show_form(  # type: ignore[attr-defined]
-            step_id="power", data_schema=_power_schema(self._current_options)
+            step_id="power", data_schema=_power_schema(self._current_options, TRIGGER_POWER)
+        )
+
+    async def async_step_machine(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Espresso machine with power measurement."""
+        if user_input is not None:
+            return await self._finish_triggers(_clean_options(TRIGGER_MACHINE, user_input))
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="machine",
+            data_schema=_power_schema(self._current_options, TRIGGER_MACHINE),
         )
 
     async def async_step_motion(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

@@ -34,32 +34,38 @@
       },
       "trigger": {
         "title": "How should data be fetched?",
-        "description": "**Why this choice matters:** The integration reads its data by downloading the grinder's complete database. For every download the grinder creates a full copy of its database. Whether that copy is written to the internal flash memory is unknown – very frequent downloads might wear out the grinder's storage over the years.\n\nChoose what triggers a download:\n- **Smart plug with power measurement (recommended):** download only when the grinder actually grinds, plus two follow-ups for the Sync Scale shot data – about 3 downloads per grind.\n- **Motion sensor (second best):** download when motion is detected in the grinder's room. Also triggers downloads without grinding.\n- **Fixed interval (not recommended):** regular downloads regardless of use.\n\nWhatever you choose, downloads never happen more than once per minute.",
+        "description": "**Why this choice matters:** The integration reads its data by downloading the grinder's complete database. For every download the grinder creates a full copy. Whether that copy is written to the internal flash memory is unknown – very frequent downloads might wear out the grinder's storage over the years.\n\nChoose what triggers a download:\n- **Smart plug on the grinder (recommended):** download as soon as the grinder grinds, plus follow-ups for the Sync Scale shot data – about 3 downloads per grind.\n- **Smart plug on the espresso machine:** download when the machine reheats after a shot. Useful if the grinder has no plug of its own.\n- **Motion sensor:** download on motion in the grinder's room, optionally only while e.g. the espresso machine is on.\n- **Fixed interval (not recommended):** regular downloads regardless of use.\n\nWhatever you choose, downloads never happen more than once per minute.",
         "data": {
           "trigger_mode": "Trigger"
         }
       },
       "power": {
-        "title": "Smart plug with power measurement",
-        "description": "Select the power sensor of the smart plug the grinder is connected to.\n\nThe plug should report power changes **within a few seconds**, because a grind often takes only 5–10 seconds. In standby the grinder draws a few watts, while grinding several hundred – the threshold should be in between.\n\nAfter a detected grind, downloads happen after 30 seconds, 5 and 15 minutes. The safety interval additionally downloads at that interval in case a grind was missed.",
+        "title": "Smart plug on the grinder",
+        "description": "Select the power sensor of the smart plug the **grinder** is connected to.\n\nThe plug should report power changes **within a few seconds**, because a grind often takes only 5–10 seconds. In standby the grinder draws a few watts, while grinding several hundred – the **threshold** should be in between (suggestion 50 W). The **minimum duration** normally stays at 0 s for the grinder.\n\nAfter a detected grind, downloads happen after 30 seconds, 5 and 15 minutes. Optionally the integration only reacts while the **condition** (e.g. a presence sensor) is on or was on in the last 5 minutes. The **safety interval** additionally downloads at that interval in case something was missed.",
         "data": {
           "power_entity": "Power sensor",
-          "power_threshold": "Grinding threshold",
+          "power_threshold": "Threshold",
+          "min_duration": "Minimum duration",
+          "condition_entity": "Condition (optional)",
           "safety_interval": "Safety interval"
         },
         "data_description": {
-          "power_threshold": "Power above this value counts as grinding.",
+          "power_threshold": "Power at or above this value counts as load.",
+          "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
+          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
       "motion": {
         "title": "Motion sensor",
-        "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. The safety interval additionally downloads at that interval.",
+        "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. With a **condition** the integration only reacts while e.g. the espresso machine is switched on (its plug switch) – this saves downloads when someone enters the kitchen without making coffee. The **safety interval** additionally downloads at that interval.",
         "data": {
           "motion_entity": "Motion / presence sensor",
+          "condition_entity": "Condition (optional)",
           "safety_interval": "Safety interval"
         },
         "data_description": {
+          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. the espresso machine's plug switch.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
@@ -68,6 +74,23 @@
         "description": "**Caution:** with a fixed interval the database is downloaded regardless of use – about 96 times a day at 15 minutes, 720 times at 2 minutes. Only use this if neither a smart plug nor a motion sensor is available.",
         "data": {
           "scan_interval": "Interval"
+        }
+      },
+      "machine": {
+        "title": "Smart plug on the espresso machine",
+        "description": "Select the power sensor of the smart plug the **espresso machine** is connected to.\n\n**How a shot is detected:** An espresso machine keeps its boiler warm with short heating pulses that drop back to standby after one or two readings. After a shot it reheats the water that was drawn – the power then stays above standby **without interruption** for a minute or more. A download is triggered when the power stays above the **threshold** for at least the **minimum duration**.\n\n**Example from a tested setup** (Zigbee plug, reading about every 10 s): keep-warm = pulses of 300–1,100 W for about 10 s, then about 2 W; after a shot 1–4 minutes of 160–1,300 W without interruption. Hence the suggestions **100 W** and **45 s**. Check your sensor in the history view and adjust the values if your machine heats differently.\n\n**Limits:** heating up after switching on, steaming milk or hot water also trigger downloads. A **condition** (e.g. a presence sensor in the kitchen) avoids downloads when the machine is switched on automatically in the morning. The diagnostic sensor “Last database download” shows whether every shot is detected.",
+        "data": {
+          "power_entity": "Power sensor",
+          "power_threshold": "Threshold",
+          "min_duration": "Minimum duration",
+          "condition_entity": "Condition (optional)",
+          "safety_interval": "Safety interval"
+        },
+        "data_description": {
+          "power_threshold": "Power at or above this value counts as load.",
+          "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
+          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
+          "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       }
     },
@@ -95,32 +118,38 @@
       },
       "trigger": {
         "title": "How should data be fetched?",
-        "description": "**Why this choice matters:** The integration reads its data by downloading the grinder's complete database. For every download the grinder creates a full copy of its database. Whether that copy is written to the internal flash memory is unknown – very frequent downloads might wear out the grinder's storage over the years.\n\nChoose what triggers a download:\n- **Smart plug with power measurement (recommended):** download only when the grinder actually grinds, plus two follow-ups for the Sync Scale shot data – about 3 downloads per grind.\n- **Motion sensor (second best):** download when motion is detected in the grinder's room. Also triggers downloads without grinding.\n- **Fixed interval (not recommended):** regular downloads regardless of use.\n\nWhatever you choose, downloads never happen more than once per minute.",
+        "description": "**Why this choice matters:** The integration reads its data by downloading the grinder's complete database. For every download the grinder creates a full copy. Whether that copy is written to the internal flash memory is unknown – very frequent downloads might wear out the grinder's storage over the years.\n\nChoose what triggers a download:\n- **Smart plug on the grinder (recommended):** download as soon as the grinder grinds, plus follow-ups for the Sync Scale shot data – about 3 downloads per grind.\n- **Smart plug on the espresso machine:** download when the machine reheats after a shot. Useful if the grinder has no plug of its own.\n- **Motion sensor:** download on motion in the grinder's room, optionally only while e.g. the espresso machine is on.\n- **Fixed interval (not recommended):** regular downloads regardless of use.\n\nWhatever you choose, downloads never happen more than once per minute.",
         "data": {
           "trigger_mode": "Trigger"
         }
       },
       "power": {
-        "title": "Smart plug with power measurement",
-        "description": "Select the power sensor of the smart plug the grinder is connected to.\n\nThe plug should report power changes **within a few seconds**, because a grind often takes only 5–10 seconds. In standby the grinder draws a few watts, while grinding several hundred – the threshold should be in between.\n\nAfter a detected grind, downloads happen after 30 seconds, 5 and 15 minutes. The safety interval additionally downloads at that interval in case a grind was missed.",
+        "title": "Smart plug on the grinder",
+        "description": "Select the power sensor of the smart plug the **grinder** is connected to.\n\nThe plug should report power changes **within a few seconds**, because a grind often takes only 5–10 seconds. In standby the grinder draws a few watts, while grinding several hundred – the **threshold** should be in between (suggestion 50 W). The **minimum duration** normally stays at 0 s for the grinder.\n\nAfter a detected grind, downloads happen after 30 seconds, 5 and 15 minutes. Optionally the integration only reacts while the **condition** (e.g. a presence sensor) is on or was on in the last 5 minutes. The **safety interval** additionally downloads at that interval in case something was missed.",
         "data": {
           "power_entity": "Power sensor",
-          "power_threshold": "Grinding threshold",
+          "power_threshold": "Threshold",
+          "min_duration": "Minimum duration",
+          "condition_entity": "Condition (optional)",
           "safety_interval": "Safety interval"
         },
         "data_description": {
-          "power_threshold": "Power above this value counts as grinding.",
+          "power_threshold": "Power at or above this value counts as load.",
+          "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
+          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
       "motion": {
         "title": "Motion sensor",
-        "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. The safety interval additionally downloads at that interval.",
+        "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. With a **condition** the integration only reacts while e.g. the espresso machine is switched on (its plug switch) – this saves downloads when someone enters the kitchen without making coffee. The **safety interval** additionally downloads at that interval.",
         "data": {
           "motion_entity": "Motion / presence sensor",
+          "condition_entity": "Condition (optional)",
           "safety_interval": "Safety interval"
         },
         "data_description": {
+          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. the espresso machine's plug switch.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
@@ -134,6 +163,23 @@
       "recipe_names": {
         "title": "Recipe names",
         "description": "The grinder stores no names for its recipes and only knows slots 1–6. Each line is a period in which a slot held one recipe; a new period starts when type, mode or icon of the slot change. Choose a name or type a new one.\n\n**Same name = same recipe:** give a recipe that moved to another slot the same name, and its statistics are counted together. Empty fields show the default label."
+      },
+      "machine": {
+        "title": "Smart plug on the espresso machine",
+        "description": "Select the power sensor of the smart plug the **espresso machine** is connected to.\n\n**How a shot is detected:** An espresso machine keeps its boiler warm with short heating pulses that drop back to standby after one or two readings. After a shot it reheats the water that was drawn – the power then stays above standby **without interruption** for a minute or more. A download is triggered when the power stays above the **threshold** for at least the **minimum duration**.\n\n**Example from a tested setup** (Zigbee plug, reading about every 10 s): keep-warm = pulses of 300–1,100 W for about 10 s, then about 2 W; after a shot 1–4 minutes of 160–1,300 W without interruption. Hence the suggestions **100 W** and **45 s**. Check your sensor in the history view and adjust the values if your machine heats differently.\n\n**Limits:** heating up after switching on, steaming milk or hot water also trigger downloads. A **condition** (e.g. a presence sensor in the kitchen) avoids downloads when the machine is switched on automatically in the morning. The diagnostic sensor “Last database download” shows whether every shot is detected.",
+        "data": {
+          "power_entity": "Power sensor",
+          "power_threshold": "Threshold",
+          "min_duration": "Minimum duration",
+          "condition_entity": "Condition (optional)",
+          "safety_interval": "Safety interval"
+        },
+        "data_description": {
+          "power_threshold": "Power at or above this value counts as load.",
+          "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
+          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
+          "safety_interval": "Additional download at this interval in case a trigger was missed."
+        }
       }
     },
     "abort": {
@@ -143,8 +189,9 @@
   "selector": {
     "trigger_mode": {
       "options": {
-        "power": "Smart plug with power measurement (recommended)",
-        "motion": "Motion sensor in the room (second best)",
+        "power": "Smart plug on the grinder (recommended)",
+        "machine": "Smart plug on the espresso machine",
+        "motion": "Motion sensor in the room",
         "interval": "Fixed interval (not recommended)"
       }
     }

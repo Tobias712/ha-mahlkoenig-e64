@@ -12,14 +12,29 @@ Bei jedem Abruf erzeugt die Mühle eine vollständige Kopie ihrer Datenbank. Ob 
 
 | Auslöser | Verhalten | Abrufe |
 |---|---|---|
-| **Zwischenstecker mit Strommessung** (empfohlen) | Leistung steigt über den Schwellwert → Abruf nach 30 s, 5 min, 15 min | ca. 3 pro Mahlvorgang |
+| **Zwischenstecker an der Mühle** (empfohlen) | Leistung steigt über den Schwellwert → Abruf nach 30 s, 5 min, 15 min | ca. 3 pro Mahlvorgang |
+| **Zwischenstecker an der Kaffeemaschine** | Leistung bleibt mindestens die Mindestdauer über dem Schwellwert (Nachheizen nach einem Bezug) → Abruf nach 30 s, 5 min, 15 min | ca. 3 pro Bezug, plus Fehlauslöser (Aufheizen, Milchschäumen) |
 | **Bewegungsmelder** im Raum | Bewegung → Abruf nach 2, 7, 20 min; weitere Bewegung innerhalb 10 min wird ignoriert | abhängig von der Raumnutzung |
 | **Festes Intervall** (nicht empfohlen) | alle n Sekunden (mind. 120 s) | z. B. 96 pro Tag bei 15 min |
 
-- Bei Zwischenstecker und Bewegungsmelder holt ein **Sicherheitsintervall** (Standard 6 h) verpasste Daten nach.
+- Bei Zwischenstecker, Kaffeemaschine und Bewegungsmelder lässt sich eine optionale **Bedingung** wählen: Die Integration reagiert nur, solange diese Entität an ist oder in den letzten 5 Minuten an war (z. B. Anwesenheit in der Küche oder der Schalter der Kaffeemaschine).
+- Bei Zwischenstecker, Kaffeemaschine und Bewegungsmelder holt ein **Sicherheitsintervall** (Standard 6 h) verpasste Daten nach.
 - Unabhängig vom Auslöser wird **nie öfter als einmal pro Minute** abgerufen.
 - Die Nachabrufe sind nötig, weil die Shot-Daten der Sync Scale über die Mahlkönig-Cloud verzögert in die Mühle gelangen.
 - Der Zwischenstecker sollte Leistungsänderungen innerhalb weniger Sekunden melden (ein Mahlvorgang dauert oft nur 5–10 s). Sensoren in kW werden automatisch umgerechnet.
+
+### Bezugserkennung an der Kaffeemaschine
+
+Eine Siebträgermaschine hält den Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach; die Leistung bleibt dann eine Minute oder länger ohne Unterbrechung hoch. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt.
+
+Beispiel aus einem getesteten Setup (Zigbee-Zwischenstecker, Messwert etwa alle 10 s):
+
+| Situation | Leistungsverlauf |
+|---|---|
+| Warmhalten | Impulse von 300–1.100 W für ca. 10 s, danach ca. 2 W |
+| Nach einem Bezug | 1–4 Minuten durchgehend 160–1.300 W |
+
+Daraus ergeben sich die Vorschläge **100 W** und **45 s**. Prüfe den Verlauf deines Leistungssensors in der Verlaufsansicht und passe beide Werte an, wenn deine Maschine anders heizt. Das Aufheizen nach dem Einschalten, Milchschäumen und Heißwasser lösen ebenfalls Abrufe aus; das ist unschädlich, kostet aber ein paar Abrufe. Eine Anwesenheits-Bedingung verhindert Abrufe, wenn die Maschine morgens automatisch eingeschaltet wird.
 
 Auslöser und Intervalle lassen sich später unter *Konfigurieren* ändern. Der Diagnose-Sensor „Letzter Datenbankabruf“ zeigt, wann abgerufen wurde und wann der nächste Abruf geplant ist.
 
