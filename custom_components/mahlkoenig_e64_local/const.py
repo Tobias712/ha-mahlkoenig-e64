@@ -7,6 +7,7 @@ DOMAIN: Final = "mahlkoenig_e64_local"
 MANUFACTURER: Final = "Mahlkönig"
 
 # Config entry data
+CONF_MAC: Final = "mac"
 CONF_CERT_FINGERPRINT: Final = "cert_fingerprint"
 
 # Options: how downloads are triggered

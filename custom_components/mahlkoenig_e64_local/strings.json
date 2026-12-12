@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Mahlkönig E64 WS",
-        "description": "Usually you don't need this form: Home Assistant finds the grinder on the network by itself and shows it under **Settings → Devices & services** as “Discovered”.\n\nFor manual setup enter the grinder's **IP address or network name**. The grinder appears on the network as **hemrohsg** followed by its serial number (e.g. hemrohsg398E15). With a FRITZ!Box you find it under *Home Network → Network*; there you can also give it a fixed IP address.\n\nOn first contact the grinder's certificate is stored; afterwards only exactly this certificate is accepted.",
+        "description": "Usually you don't need this form: Home Assistant finds the grinder on the network by itself and shows it under **Settings → Devices & services** as “Discovered”.\n\nFor manual setup enter the grinder's **IP address or network name**. The grinder appears on the network as “Mahlkoenig” or as **hemrohsg** followed by its serial number. With a FRITZ!Box you find it under *Home Network → Network*; there you can also give it a fixed IP address.\n\nOn first contact the grinder's certificate is stored; afterwards only exactly this certificate is accepted.",
         "data": {
           "host": "IP address or network name",
           "password": "Owner password"
         },
         "data_description": {
-          "host": "E.g. 192.168.178.50 or hemrohsg398E15.fritz.box (with a FRITZ!Box the name it shows there, followed by .fritz.box).",
+          "host": "E.g. 192.168.178.50 or mahlkoenig.fritz.box (with a FRITZ!Box the name it shows there, followed by .fritz.box).",
           "password": "Leave empty if no owner password is set on the grinder."
         }
       },
@@ -95,7 +95,7 @@
       },
       "discovery_confirm": {
         "title": "Mahlkönig E64 WS found",
-        "description": "Home Assistant found a Mahlkönig E64 WS with serial number **{serial}** at {host}.\n\nEnter the owner password if one is set on the grinder. If the grinder's IP address changes later, Home Assistant updates it automatically.\n\nOn first contact the grinder's certificate is stored; afterwards only exactly this certificate is accepted.",
+        "description": "Home Assistant found a Mahlkönig grinder (**{name}**) at {host}.\n\nEnter the owner password if one is set on the grinder. If the grinder's IP address changes later, Home Assistant updates it automatically.\n\nOn first contact the grinder's certificate is stored; afterwards only exactly this certificate is accepted.",
         "data": {
           "password": "Owner password"
         },

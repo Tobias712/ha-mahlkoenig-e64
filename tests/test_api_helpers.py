@@ -6,6 +6,7 @@ import pytest
 
 from e64local.api import (
     format_fingerprint,
+    is_grinder_hostname,
     normalize_serial,
     parse_device_info,
     parse_fingerprint,
@@ -67,3 +68,19 @@ def test_serial_from_hostname(hostname, serial):
 def test_normalize_serial_matches_hostname_spelling():
     assert normalize_serial(" a1b2c3 ") == serial_from_hostname("hemrohsga1b2c3")
     assert normalize_serial("") is None
+
+
+@pytest.mark.parametrize(
+    ("hostname", "expected"),
+    [
+        ("Mahlkoenig", True),  # name the grinder sends in its DHCP request
+        ("mahlkoenig", True),
+        ("hemrohsgA1B2C3", True),
+        ("mahlkoenig.fritz.box", True),
+        ("SyncScale", False),
+        ("espressif", False),
+        (None, False),
+    ],
+)
+def test_is_grinder_hostname(hostname, expected):
+    assert is_grinder_hostname(hostname) is expected

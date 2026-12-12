@@ -69,6 +69,15 @@ def _page_text(page: str) -> str:
 
 
 HOSTNAME_PREFIX = "hemrohsg"
+# Network names the grinder was seen with: hemrohsg<serial>, or "Mahlkoenig"
+# as reported by its DHCP request (firmware V01.16).
+GRINDER_HOSTNAME_PREFIXES = (HOSTNAME_PREFIX, "mahlkoenig")
+
+
+def is_grinder_hostname(hostname: str | None) -> bool:
+    """True for network names a Mahlkönig grinder uses."""
+    name = (hostname or "").strip().split(".", 1)[0].lower()
+    return name.startswith(GRINDER_HOSTNAME_PREFIXES)
 
 
 def serial_from_hostname(hostname: str | None) -> str | None:

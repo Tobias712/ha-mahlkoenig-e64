@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFl
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir, selector
+from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .api import (
@@ -20,6 +21,7 @@ from .api import (
     E64CertificateError,
     E64Client,
     E64Error,
+    is_grinder_hostname,
     normalize_serial,
     serial_from_hostname,
 )
@@ -27,6 +29,7 @@ from .const import (
     CONF_CERT_FINGERPRINT,
     CONF_CONDITION_ENTITY,
     CONF_KNOWN_SEGMENTS,
+    CONF_MAC,
     CONF_MIN_DURATION,
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
@@ -353,15 +356,32 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
-        """Grinder found on the network by its name (hemrohsg<serial>)."""
-        serial = serial_from_hostname(discovery_info.hostname)
-        if serial is None:
+        """Grinder found on the network by its name (hemrohsg<serial> or Mahlkoenig)."""
+        if not is_grinder_hostname(discovery_info.hostname):
             return self.async_abort(reason="not_supported")
-        await self.async_set_unique_id(serial)
-        # Already set up: follow a changed IP address, then stop.
-        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip})
-        self._discovered = {CONF_HOST: discovery_info.ip, "serial": serial}
-        self.context["title_placeholders"] = {"name": f"E64 WS {serial}"}
+        host = discovery_info.ip
+        mac = format_mac(discovery_info.macaddress)
+        serial = serial_from_hostname(discovery_info.hostname)
+        # Already set up: follow a changed IP address, remember the MAC, then stop.
+        for entry in self._async_current_entries(include_ignore=False):
+            if (
+                entry.data.get(CONF_MAC) == mac
+                or (serial and entry.unique_id == serial)
+                or entry.data.get(CONF_HOST) == host
+            ):
+                updates = {CONF_HOST: host, CONF_MAC: mac}
+                if any(entry.data.get(k) != v for k, v in updates.items()):
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates=updates, reason="already_configured"
+                    )
+                return self.async_abort(reason="already_configured")
+        # Without a serial in the name the MAC keeps parallel discoveries apart;
+        # the serial from the service page replaces it after login.
+        await self.async_set_unique_id(serial or f"mac_{mac}")
+        self._abort_if_unique_id_configured()
+        name = f"E64 WS {serial}" if serial else (discovery_info.hostname or host)
+        self._discovered = {CONF_HOST: host, CONF_MAC: mac, "serial": serial or "", "name": name}
+        self.context["title_placeholders"] = {"name": name}
         return await self.async_step_discovery_confirm()
 
     async def async_step_discovery_confirm(
@@ -369,7 +389,7 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Confirm the discovered grinder and ask for the owner password."""
         host = self._discovered[CONF_HOST]
-        serial = self._discovered["serial"]
+        mac = self._discovered[CONF_MAC]
         errors: dict[str, str] = {}
         if user_input is not None:
             password = user_input.get(CONF_PASSWORD) or None
@@ -378,19 +398,24 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
             except Exception as err:  # noqa: BLE001
                 errors = _errors_for(err)
             else:
-                if normalize_serial(info.serial) not in (None, serial):
+                serial = normalize_serial(info.serial)
+                expected = self._discovered["serial"]
+                if expected and serial and serial != expected:
                     return self.async_abort(reason="wrong_device")
+                await self.async_set_unique_id(serial or f"mac_{mac}", raise_on_progress=False)
+                self._abort_if_unique_id_configured(updates={CONF_HOST: host, CONF_MAC: mac})
                 self._data = {
                     CONF_HOST: host,
+                    CONF_MAC: mac,
                     CONF_PASSWORD: password,
                     CONF_CERT_FINGERPRINT: fingerprint,
                 }
-                self._title = f"{info.model or 'E64'} {serial}".strip()
+                self._title = f"{info.model or 'E64'} {serial or host}".strip()
                 return await self.async_step_trigger()
         return self.async_show_form(
             step_id="discovery_confirm",
             data_schema=vol.Schema({vol.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR}),
-            description_placeholders={"serial": serial, "host": host},
+            description_placeholders={"name": self._discovered["name"], "host": host},
             errors=errors,
         )
 

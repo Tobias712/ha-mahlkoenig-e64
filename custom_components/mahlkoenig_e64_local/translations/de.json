@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Mahlkönig E64 WS",
-        "description": "Normalerweise brauchst du dieses Formular nicht: Home Assistant findet die Mühle selbst im Netz und zeigt sie unter **Einstellungen → Geräte & Dienste** als „Entdeckt“ an.\n\nFür die manuelle Einrichtung die **IP-Adresse oder den Netzwerknamen** der Mühle eingeben. Die Mühle meldet sich im Netz als **hemrohsg** mit angehängter Seriennummer (z. B. hemrohsg398E15). In einer FRITZ!Box steht sie unter *Heimnetz → Netzwerk*; dort kann man ihr auch eine feste IP-Adresse geben.\n\nBeim ersten Kontakt wird das Zertifikat der Mühle gespeichert; danach wird nur noch genau dieses Zertifikat akzeptiert.",
+        "description": "Normalerweise brauchst du dieses Formular nicht: Home Assistant findet die Mühle selbst im Netz und zeigt sie unter **Einstellungen → Geräte & Dienste** als „Entdeckt“ an.\n\nFür die manuelle Einrichtung die **IP-Adresse oder den Netzwerknamen** der Mühle eingeben. Die Mühle meldet sich im Netz als „Mahlkoenig“ oder als **hemrohsg** mit angehängter Seriennummer. In einer FRITZ!Box steht sie unter *Heimnetz → Netzwerk*; dort kann man ihr auch eine feste IP-Adresse geben.\n\nBeim ersten Kontakt wird das Zertifikat der Mühle gespeichert; danach wird nur noch genau dieses Zertifikat akzeptiert.",
         "data": {
           "host": "IP-Adresse oder Netzwerkname",
           "password": "Besitzer-Passwort"
         },
         "data_description": {
-          "host": "Z. B. 192.168.178.50 oder hemrohsg398E15.fritz.box (bei einer FRITZ!Box der dort angezeigte Name mit .fritz.box).",
+          "host": "Z. B. 192.168.178.50 oder mahlkoenig.fritz.box (bei einer FRITZ!Box der dort angezeigte Name mit .fritz.box).",
           "password": "Leer lassen, wenn an der Mühle kein Besitzer-Passwort gesetzt ist."
         }
       },
@@ -95,7 +95,7 @@
       },
       "discovery_confirm": {
         "title": "Mahlkönig E64 WS gefunden",
-        "description": "Home Assistant hat eine Mahlkönig E64 WS mit der Seriennummer **{serial}** unter {host} gefunden.\n\nGib das Besitzer-Passwort ein, falls an der Mühle eines gesetzt ist. Ändert sich die IP-Adresse der Mühle später, übernimmt Home Assistant sie automatisch.\n\nBeim ersten Kontakt wird das Zertifikat der Mühle gespeichert; danach wird nur noch genau dieses Zertifikat akzeptiert.",
+        "description": "Home Assistant hat eine Mahlkönig-Mühle (**{name}**) unter {host} gefunden.\n\nGib das Besitzer-Passwort ein, falls an der Mühle eines gesetzt ist. Ändert sich die IP-Adresse der Mühle später, übernimmt Home Assistant sie automatisch.\n\nBeim ersten Kontakt wird das Zertifikat der Mühle gespeichert; danach wird nur noch genau dieses Zertifikat akzeptiert.",
         "data": {
           "password": "Besitzer-Passwort"
         },

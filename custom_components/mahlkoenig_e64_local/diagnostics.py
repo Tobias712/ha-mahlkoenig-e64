@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from .const import CONF_CERT_FINGERPRINT
 from .coordinator import E64ConfigEntry
 
-TO_REDACT = {CONF_PASSWORD, CONF_HOST, CONF_CERT_FINGERPRINT, "serial"}
+TO_REDACT = {CONF_PASSWORD, CONF_HOST, CONF_CERT_FINGERPRINT, "serial", "mac"}
 
 
 async def async_get_config_entry_diagnostics(

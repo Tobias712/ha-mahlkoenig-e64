@@ -21,9 +21,9 @@ Die Mühle bietet auf ihrer Service-Webseite (`https://<ip>/`) einen Datenbank-E
 3. Die Mühle erscheint unter *Einstellungen → Geräte & Dienste* als **Entdeckt**. Auf *Hinzufügen* klicken, das Besitzer-Passwort eingeben (falls gesetzt) und den Auslöser wählen (siehe unten).
 4. Falls die Mühle nicht auftaucht: *Integration hinzufügen → Mahlkönig E64 WS (lokal)* und IP-Adresse oder Netzwerknamen eingeben.
 
-**Erkennung:** Die Mühle meldet sich im Netz als `hemrohsg` mit angehängter Seriennummer (z. B. `hemrohsg398E15`). Home Assistant erkennt sie daran, sobald sie ihre Adresse beim Router anfordert. Das geschieht beim Einschalten und in größeren Abständen danach. Wer nicht warten will, schaltet die Mühle einmal aus und wieder ein oder richtet sie manuell ein. Ändert sich später die IP-Adresse, übernimmt die Integration sie automatisch; eine feste IP im Router ist nicht nötig, schadet aber nicht.
+**Erkennung:** Die Mühle meldet sich beim Router als `Mahlkoenig` (beobachtet mit Firmware V01.16) oder als `hemrohsg` mit angehängter Seriennummer. Home Assistant erkennt sie daran, sobald sie ihre Adresse beim Router anfordert, und merkt sich ihre MAC-Adresse. Das geschieht beim Einschalten und in größeren Abständen danach. Wer nicht warten will, schaltet die Mühle einmal aus und wieder ein oder richtet sie manuell ein. Ändert sich später die IP-Adresse, übernimmt die Integration sie automatisch; eine feste IP im Router ist nicht nötig, schadet aber nicht.
 
-**Manuelle Eingabe:** IP-Adresse (z. B. `192.168.178.50`) oder Netzwerkname. Bei einer FRITZ!Box steht die Mühle unter *Heimnetz → Netzwerk*; als Name funktioniert dort der angezeigte Gerätename mit `.fritz.box` (z. B. `hemrohsg398E15.fritz.box`).
+**Manuelle Eingabe:** IP-Adresse (z. B. `192.168.178.50`) oder Netzwerkname. Bei einer FRITZ!Box steht die Mühle unter *Heimnetz → Netzwerk*; als Name funktioniert dort der angezeigte Gerätename mit `.fritz.box` (z. B. `mahlkoenig.fritz.box`).
 
 ## Auslöser: wann wird abgerufen?
 
@@ -145,7 +145,7 @@ Zu jedem Mahlvorgang liest die Integration außerdem die damals gültige Rezeptv
 3. `POST /rest_api/check_session` → `session_valid`
 4. `GET /rest_api/download_database` → SQLite-Datei (WAL-Modus)
 
-Die Session wird wiederverwendet; neu angemeldet wird nur, wenn sie abgelaufen ist. Das Zertifikat für das Pinning wird bei der Einrichtung über eine eigene TLS-Verbindung gelesen. Die Erkennung nutzt den DHCP-Namen `hemrohsg*`; die Seriennummer daraus dient als eindeutige Kennung.
+Die Session wird wiederverwendet; neu angemeldet wird nur, wenn sie abgelaufen ist. Das Zertifikat für das Pinning wird bei der Einrichtung über eine eigene TLS-Verbindung gelesen. Die Erkennung nutzt die DHCP-Namen `mahlkoenig*` und `hemrohsg*`; eindeutige Kennung ist die Seriennummer von der Service-Seite, bis zur Anmeldung die MAC-Adresse.
 
 ## Entwicklung
 
