@@ -133,6 +133,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         self._last_motion_trigger: datetime | None = None
         self._condition_entity: str | None = None
         self._stats_signature: tuple | None = None
+        self._stats_ids: set[str] = set()
         # Segments that appeared with the latest refresh (read by the event entity)
         self.new_segments: list[str] = []
 
@@ -207,6 +208,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         if sig == self._stats_signature:
             return
         # Imported here: the recorder is optional (after_dependencies).
+        from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.models import (
             StatisticData,
             StatisticMeanType,
@@ -217,7 +219,13 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         )
 
         try:
-            for series in build_series(data, self.device_identifier, shot_filter):
+            all_series = build_series(data, self.device_identifier, shot_filter)
+            ids = {f"{DOMAIN}:{series.object_id}" for series in all_series}
+            # Importing only overwrites the hours it contains. Clear first, so
+            # hours that no longer have values (filtered shots, renamed
+            # recipes) disappear. The recorder runs both tasks in order.
+            get_instance(self.hass).async_clear_statistics(sorted(ids | self._stats_ids))
+            for series in all_series:
                 metadata = StatisticMetaData(
                     source=DOMAIN,
                     statistic_id=f"{DOMAIN}:{series.object_id}",
@@ -232,10 +240,11 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
                 async_add_external_statistics(
                     self.hass, metadata, [StatisticData(**row) for row in series.rows]
                 )
-        except Exception:
+        except Exception:  # statistics must never break the data update
             _LOGGER.warning("Could not import the grinder history as statistics", exc_info=True)
             return
         self._stats_signature = sig
+        self._stats_ids = ids
         _LOGGER.debug("Imported %s grinds as statistics", len(data.history))
 
     async def _async_maybe_refresh_device_info(self, now: datetime) -> None:
