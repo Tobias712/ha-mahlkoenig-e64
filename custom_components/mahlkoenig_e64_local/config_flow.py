@@ -16,12 +16,13 @@ from homeassistant.helpers import issue_registry as ir, selector
 from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import (
     CONF_CERT_FINGERPRINT,
+    CONF_KNOWN_SEGMENTS,
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
-    CONF_RECIPE_NAMES,
     CONF_SAFETY_INTERVAL,
     CONF_SCAN_INTERVAL,
+    CONF_SEGMENT_NAMES,
     CONF_TRIGGER_MODE,
     DEFAULT_POWER_THRESHOLD,
     DEFAULT_SAFETY_INTERVAL,
@@ -32,7 +33,6 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SAFETY_INTERVAL,
     MIN_SCAN_INTERVAL,
-    RECIPE_SLOTS,
     TRIGGER_INTERVAL,
     TRIGGER_MODES,
     TRIGGER_MOTION,
@@ -380,50 +380,82 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
         return self.async_show_menu(step_id="init", menu_options=["trigger", "recipe_names"])
 
     async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
-        # Keep the recipe names when only the trigger changes.
-        names = self.config_entry.options.get(CONF_RECIPE_NAMES, {})
-        return self.async_create_entry(data={**options, CONF_RECIPE_NAMES: names})
+        # Keep recipe names and known segments when only the trigger changes.
+        keep = {
+            k: self.config_entry.options[k]
+            for k in (CONF_SEGMENT_NAMES, CONF_KNOWN_SEGMENTS)
+            if k in self.config_entry.options
+        }
+        return self.async_create_entry(data={**options, **keep})
 
     async def async_step_recipe_names(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Give the grinder's recipe slots names (the grinder stores none)."""
-        current = self.config_entry.options.get(CONF_RECIPE_NAMES, {})
-        if user_input is not None:
-            names = {
-                str(slot): user_input[f"recipe_{slot}"].strip()
-                for slot in RECIPE_SLOTS
-                if (user_input.get(f"recipe_{slot}") or "").strip()
-            }
-            return self.async_create_entry(
-                data={**self.config_entry.options, CONF_RECIPE_NAMES: names}
-            )
+        """Name the recipes. One field per recipe segment, newest first.
 
+        Giving several segments the same name joins them into one recipe for the
+        statistics (e.g. a recipe that moved to another slot).
+        """
         runtime = getattr(self.config_entry, "runtime_data", None)
         coordinator = getattr(runtime, "coordinator", None)
-        recipes = coordinator.data.recipes if coordinator and coordinator.data else {}
-        slots = sorted(s for s in recipes if s in RECIPE_SLOTS) or list(RECIPE_SLOTS)
-        lines = []
-        for slot in slots:
-            recipe = recipes.get(slot)
-            if recipe is None:
-                lines.append(f"- Rezept {slot}")
-                continue
-            details = [recipe.recipe_type or "?", recipe.mode or "?"]
-            if recipe.dose_g:
-                details.append(f"{recipe.dose_g:g} g")
-            details.append(f"Mahlgrad {recipe.coarseness}")
-            if recipe.brew_weight_g:
-                details.append(f"Ziel {recipe.brew_weight_g:g} g")
-            state = "aktiv" if recipe.active else "inaktiv"
-            lines.append(f"- Rezept {slot} ({state}): " + ", ".join(details))
+        data = coordinator.data if coordinator else None
+        if data is None or not data.segments:
+            return self.async_abort(reason="no_recipes")
+
+        names = dict(self.config_entry.options.get(CONF_SEGMENT_NAMES) or {})
+        fields: dict[str, str] = {}  # field label -> segment key
+        for key, segment in reversed(data.segments.items()):
+            if data.is_current(key):
+                period = f"seit {segment.first_time:%d.%m.%Y}" if segment.first_time else "neu"
+            elif segment.first_time and segment.last_time:
+                period = f"{segment.first_time:%d.%m.%Y} bis {segment.last_time:%d.%m.%Y}"
+            else:
+                period = "ohne Datum"
+            place = f"Platz {segment.slot}" if segment.slot else "Ohne Platz"
+            label = (
+                f"{place} · {segment.recipe_type or '?'} · {period} · "
+                f"{segment.usage.total} Mahlvorgänge"
+            )
+            fields[label] = key
+
+        if user_input is not None:
+            new_names = {
+                key: (user_input.get(label) or "").strip()
+                for label, key in fields.items()
+                if (user_input.get(label) or "").strip()
+            }
+            known = set(self.config_entry.options.get(CONF_KNOWN_SEGMENTS) or [])
+            known |= set(data.segments)
+            for key in new_names:
+                ir.async_delete_issue(
+                    self.hass, DOMAIN, f"recipe_changed_{self.config_entry.entry_id}_{key}"
+                )
+            return self.async_create_entry(
+                data={
+                    **self.config_entry.options,
+                    CONF_SEGMENT_NAMES: new_names,
+                    CONF_KNOWN_SEGMENTS: sorted(known),
+                }
+            )
+
+        existing = sorted(set(names.values()))
         schema = vol.Schema(
-            {vol.Optional(f"recipe_{slot}"): selector.TextSelector() for slot in slots}
+            {
+                vol.Optional(label): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=existing,
+                        custom_value=True,
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                        sort=True,
+                    )
+                )
+                for label in fields
+            }
         )
         return self.async_show_form(
             step_id="recipe_names",
             data_schema=self.add_suggested_values_to_schema(
-                schema, {f"recipe_{k}": v for k, v in current.items()}
+                schema,
+                {label: names[key] for label, key in fields.items() if key in names},
             ),
-            description_placeholders={"recipes": "\n".join(lines)},
         )

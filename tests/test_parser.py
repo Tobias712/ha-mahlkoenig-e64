@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from e64local.parser import DatabaseError, SchemaError, parse_database
+from e64local.parser import DatabaseError, SchemaError, parse_database, suggest_name
 from fixture_db import build_db
 
 BERLIN = timezone(timedelta(hours=1))
@@ -124,24 +124,51 @@ def test_shot_targets_and_deviations() -> None:
     assert (b2.yield_deviation_g, b2.time_deviation_s) == (0.0, -0.5)
 
 
-def test_recipe_usage() -> None:
+def test_segments_follow_slot_history() -> None:
     data = parse_database(build_db(), datetime(2026, 12, 12, tzinfo=BERLIN))
-    assert data.recipe_usage[2].total == 2  # grinds 1 and 2 (grind 3 failed)
-    assert data.recipe_usage[2].today == 0
-    assert data.recipe_usage[1].total == 1
-    assert data.recipe_usage[1].today == 1
+    assert list(data.segments) == ["2:2", "1:1"]
+    # A dose change (recipe version 3, 17 g) does not start a new segment.
+    g1, g2 = data.recent_grinds[0], data.recent_grinds[1]
+    assert g1.segment_key == g2.segment_key == "2:2"
+    assert data.segments["2:2"].usage.total == 2  # grind 3 failed
+    assert data.segments["1:1"].usage.today == 1
+    assert {t: u.total for t, u in data.type_usage.items()} == {"DoubleShot": 2, "SingleShot": 1}
+    assert sum(s.usage.total for s in data.segments.values()) == data.grinds_successful
 
 
-def test_recipe_labels() -> None:
-    data = parse_database(build_db())
-    assert data.recipe_label(2) == "Rezept 2 · DoubleShot"
-    assert data.recipe_label(9) == "Rezept 9"
-    assert data.recipe_label(None) is None
-    data.recipe_names = {2: "Hausmischung"}
-    assert data.recipe_label(2) == "Hausmischung"
+def test_type_change_starts_new_segment() -> None:
+    data = parse_database(build_db(reconfigure_slot1=True, grind_after_reconfigure=True))
+    assert list(data.segments) == ["2:2", "1:1", "1:4"]
+    assert not data.is_current("1:1") and data.is_current("1:4")
+    assert data.segment_label("1:1") == "Platz 1 · SingleShot (bis 12.12.2026)"
+    assert data.segment_label("1:4") == "Platz 1 · DoubleShot"
+    assert data.recipe_label(1) == "Platz 1 · DoubleShot"
+    assert data.last_grind is not None and data.last_grind.segment_key == "1:4"
 
 
-def test_usage_without_slot_counts_unassigned_grinds() -> None:
-    data = parse_database(build_db())
-    assigned = sum(u.total for u in data.recipe_usage.values())
-    assert assigned + data.usage_without_slot.total == data.grinds_successful
+def test_reconfigured_slot_without_grind_gets_segment() -> None:
+    data = parse_database(build_db(reconfigure_slot1=True))
+    assert "1:4" in data.segments and data.is_current("1:4")
+    assert data.segments["1:4"].usage.total == 0
+
+
+def test_same_name_joins_segments_across_slots() -> None:
+    data = parse_database(build_db(reconfigure_slot1=True, grind_after_reconfigure=True))
+    data.segment_names = {"2:2": "Hausmischung", "1:4": "Hausmischung"}
+    groups = data.recipe_groups()
+    assert sorted(s.key for s in groups["Hausmischung"]) == ["1:4", "2:2"]
+    assert sum(s.usage.total for s in groups["Hausmischung"]) == 3
+    assert "1:1" in groups  # unnamed segment stays its own group
+    assert data.segment_label("1:4") == "Hausmischung"
+
+
+def test_suggest_name() -> None:
+    data = parse_database(build_db(reconfigure_slot1=True))
+    data.segment_names = {"2:2": "Hausmischung", "1:1": "Kleiner Espresso"}
+    # New double shot on slot 1: same type/mode/icon as the named slot-2 recipe.
+    assert suggest_name(data, data.segments["1:4"]) == "Hausmischung"
+    data.segment_names = {"1:1": "Kleiner Espresso"}
+    # No double shot named yet: fall back to the slot's previous name.
+    assert suggest_name(data, data.segments["1:4"]) == "Kleiner Espresso"
+    data.segment_names = {}
+    assert suggest_name(data, data.segments["1:4"]) is None

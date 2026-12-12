@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 import json
 import sqlite3
+from typing import Any
 
 SQLITE_MAGIC = b"SQLite format 3\x00"
 
@@ -53,9 +54,11 @@ REQUIRED_COLUMNS: dict[str, frozenset[str]] = {
             "recipe_coarseness",
             "recipe_brew_time",
             "recipe_brew_weight",
+            "recipe_icon_id",
         }
     ),
     "recipe_types": frozenset({"recipe_type_id", "recipe_type_name"}),
+    "recipe_icons": frozenset({"recipe_icon_id", "recipe_icon_name"}),
     "recipe_modes": frozenset({"recipe_mode_id", "recipe_mode_name"}),
     "grind_trigger_modes": frozenset({"grind_trigger_id", "grind_trigger_name"}),
     "alert_log": frozenset(
@@ -107,6 +110,7 @@ class Grind:
     trigger: str | None
     gbs_enabled: bool
     target: RecipeTarget | None = None
+    segment_key: str | None = None
 
     @property
     def dose_deviation_g(self) -> float | None:
@@ -136,6 +140,7 @@ class Brew:
     recipe_index: int | None = None
     target_yield_g: float | None = None
     target_time_s: float | None = None
+    segment_key: str | None = None
 
     @property
     def yield_deviation_g(self) -> float | None:
@@ -164,6 +169,8 @@ class Recipe:
     coarseness: int
     brew_time_s: float | None
     brew_weight_g: float | None
+    data_id: int | None = None
+    icon: str | None = None
 
 
 @dataclass(slots=True)
@@ -172,6 +179,36 @@ class RecipeUsage:
 
     total: int = 0
     today: int = 0
+
+
+@dataclass(slots=True)
+class RecipeSegment:
+    """A period in which a recipe slot held one recipe.
+
+    The grinder only knows slots 1-6, so a slot that is reconfigured holds a
+    different recipe afterwards. A new segment starts whenever the recipe's
+    type, mode or icon changes; dose, grind setting and targets change all the
+    time (fine-tuning, Grind-by-Sync) and do not start a new segment.
+    ``key`` ("<slot>:<first recipe_data_id>") stays stable as the database grows.
+    Slot 0 collects grinds the grinder stored without a slot.
+    """
+
+    key: str
+    slot: int
+    recipe_type: str | None
+    mode: str | None
+    icon: str | None
+    first_time: datetime | None = None
+    last_time: datetime | None = None
+    usage: RecipeUsage = field(default_factory=RecipeUsage)
+
+    def default_label(self, current: bool) -> str:
+        """E.g. "Platz 1 · DoubleShot (bis 29.11.2026)"."""
+        place = f"Platz {self.slot}" if self.slot else "Ohne Platz"
+        label = f"{place} · {self.recipe_type or '?'}"
+        if not current and self.last_time is not None:
+            label += f" (bis {self.last_time:%d.%m.%Y})"
+        return label
 
 
 @dataclass(slots=True)
@@ -201,24 +238,46 @@ class GrinderData:
     active_alerts: list[Alert] = field(default_factory=list)
     standby_after_s: int | None = None
     predicted_grind_size_um: float | None = None
-    recipe_usage: dict[int, RecipeUsage] = field(default_factory=dict)
-    # Successful grinds the grinder stored without a recipe slot (seen with
-    # portafilter detection); counted separately so the statistics add up.
-    usage_without_slot: RecipeUsage = field(default_factory=RecipeUsage)
-    # Names chosen by the user (the grinder stores none); filled in by the
-    # integration from its options, not by the parser.
-    recipe_names: dict[int, str] = field(default_factory=dict)
+    segments: dict[str, RecipeSegment] = field(default_factory=dict)  # oldest first
+    slot_segment: dict[int, str] = field(default_factory=dict)  # current segment per slot
+    type_usage: dict[str, RecipeUsage] = field(default_factory=dict)
+    # Names chosen by the user per segment (the grinder stores none); filled in
+    # by the integration from its options, not by the parser.
+    segment_names: dict[str, str] = field(default_factory=dict)
 
-    def recipe_label(self, index: int | None) -> str | None:
-        """User name of a recipe slot, or e.g. "Rezept 2 · DoubleShot"."""
-        if index is None:
+    def is_current(self, key: str) -> bool:
+        """True if the segment is what its slot holds now."""
+        segment = self.segments.get(key)
+        return segment is not None and self.slot_segment.get(segment.slot) == key
+
+    def segment_label(self, key: str | None) -> str | None:
+        """User name of a segment, or its default label."""
+        if key is None:
             return None
-        if name := self.recipe_names.get(index):
+        if name := self.segment_names.get(key):
             return name
-        recipe = self.recipes.get(index)
-        if recipe and recipe.recipe_type:
-            return f"Rezept {index} · {recipe.recipe_type}"
-        return f"Rezept {index}"
+        segment = self.segments.get(key)
+        return segment.default_label(self.is_current(key)) if segment else None
+
+    def recipe_label(self, slot: int | None) -> str | None:
+        """Label of the recipe a slot holds now."""
+        if slot is None:
+            return None
+        if key := self.slot_segment.get(slot):
+            return self.segment_label(key)
+        return f"Platz {slot}"
+
+    def recipe_groups(self) -> dict[str, list[RecipeSegment]]:
+        """Segments grouped by recipe: by name if named, otherwise by segment.
+
+        Segments with the same name (e.g. a recipe that moved to another slot)
+        form one group, so statistics follow the recipe, not the slot.
+        """
+        groups: dict[str, list[RecipeSegment]] = {}
+        for key, segment in self.segments.items():
+            group = self.segment_names.get(key) or key
+            groups.setdefault(group, []).append(segment)
+        return groups
 
     @property
     def last_grind(self) -> Grind | None:
@@ -321,19 +380,114 @@ def _lookup(conn: sqlite3.Connection, sql: str) -> dict[int, str]:
     return {row[0]: row[1] for row in conn.execute(sql)}
 
 
+def _read_segments(
+    conn: sqlite3.Connection,
+    data: GrinderData,
+    since: datetime | None,
+    recipe_types: dict[int, str],
+    recipe_modes: dict[int, str],
+    icons: dict[int, str],
+    recipe_signatures: dict[int, tuple[Any, Any, Any]],
+) -> dict[int, str]:
+    """Split each slot's history into recipe segments and count usage.
+
+    Also fills the "today" counters. Returns grind_id -> segment key.
+    """
+    since_utc = since.astimezone(UTC) if since is not None else None
+    current_sig: dict[int, tuple[Any, Any, Any] | None] = {}
+    grind_segment: dict[int, str] = {}
+
+    def new_segment(slot: int, first_id: int, sig: tuple[Any, Any, Any] | None) -> str:
+        key = f"{slot}:{first_id}"
+        if key in data.segments:  # practically impossible, but keep keys unique
+            key = f"{key}-{len(data.segments)}"
+        data.segments[key] = RecipeSegment(
+            key=key,
+            slot=slot,
+            recipe_type=recipe_types.get(sig[0]) if sig else None,
+            mode=recipe_modes.get(sig[1]) if sig else None,
+            icon=icons.get(sig[2]) if sig else None,
+        )
+        data.slot_segment[slot] = key
+        current_sig[slot] = sig
+        return key
+
+    for row in conn.execute(
+        """
+        SELECT g.grind_id, g.recipe_index, g.grind_date_time, g.grind_successfull,
+               g.recipe_data_id, d.recipe_type_id, d.recipe_mode_id, d.recipe_icon_id,
+               EXISTS (SELECT 1 FROM brew_events b WHERE b.grind_id = g.grind_id) AS has_brew
+        FROM grind_log g LEFT JOIN recipe_data d ON d.recipe_data_id = g.recipe_data_id
+        ORDER BY g.grind_id
+        """
+    ):
+        slot = row["recipe_index"] or 0
+        sig = (
+            (row["recipe_type_id"], row["recipe_mode_id"], row["recipe_icon_id"])
+            if row["recipe_type_id"] is not None
+            else None
+        )
+        key = data.slot_segment.get(slot)
+        if key is None or (sig is not None and current_sig.get(slot) not in (None, sig)):
+            first_id = row["recipe_data_id"] if row["recipe_data_id"] is not None else 0
+            key = new_segment(slot, first_id, sig)
+        elif sig is not None and current_sig.get(slot) is None:
+            # First grind with a known recipe in a segment that started without one
+            current_sig[slot] = sig
+            segment = data.segments[key]
+            segment.recipe_type = recipe_types.get(sig[0])
+            segment.mode = recipe_modes.get(sig[1])
+            segment.icon = icons.get(sig[2])
+        segment = data.segments[key]
+        grind_segment[row["grind_id"]] = key
+
+        grind_time = _parse_time(row["grind_date_time"])
+        if grind_time is not None:
+            segment.first_time = segment.first_time or grind_time
+            segment.last_time = grind_time
+        if not row["grind_successfull"]:
+            continue
+        type_usage = data.type_usage.setdefault(segment.recipe_type or "?", RecipeUsage())
+        segment.usage.total += 1
+        type_usage.total += 1
+        if since_utc is not None and grind_time is not None and grind_time >= since_utc:
+            data.grinds_since += 1
+            segment.usage.today += 1
+            type_usage.today += 1
+            if row["has_brew"]:
+                data.brews_since += 1
+
+    # A slot reconfigured on the grinder but not used yet: start its segment now
+    # so the user can name it right away.
+    for slot, recipe in data.recipes.items():
+        sig = recipe_signatures.get(slot)
+        if not recipe.active or sig is None or recipe.data_id is None:
+            continue
+        if slot not in data.slot_segment:
+            new_segment(slot, recipe.data_id, sig)
+        elif current_sig.get(slot) is None:
+            current_sig[slot] = sig
+        elif current_sig[slot] != sig:
+            new_segment(slot, recipe.data_id, sig)
+
+    return grind_segment
+
+
 def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     data = GrinderData()
 
     recipe_types = _lookup(conn, "SELECT recipe_type_id, recipe_type_name FROM recipe_types")
     recipe_modes = _lookup(conn, "SELECT recipe_mode_id, recipe_mode_name FROM recipe_modes")
     triggers = _lookup(conn, "SELECT grind_trigger_id, grind_trigger_name FROM grind_trigger_modes")
+    icons = _lookup(conn, "SELECT recipe_icon_id, recipe_icon_name FROM recipe_icons")
+    recipe_signatures: dict[int, tuple[Any, Any, Any]] = {}
 
     # Recipes
     for row in conn.execute(
         """
         SELECT e.recipe_index, e.recipe_active, d.recipe_mode_id, d.recipe_type_id,
                d.recipe_amount, d.recipe_coarseness, d.recipe_brew_time,
-               d.recipe_brew_weight
+               d.recipe_brew_weight, d.recipe_data_id, d.recipe_icon_id
         FROM recipe_entries e JOIN recipe_data d USING (recipe_data_id)
         ORDER BY e.recipe_index
         """
@@ -347,7 +501,18 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
             coarseness=row["recipe_coarseness"],
             brew_time_s=_ms_to_s(row["recipe_brew_time"]),
             brew_weight_g=_mg_to_g(row["recipe_brew_weight"]),
+            data_id=row["recipe_data_id"],
+            icon=icons.get(row["recipe_icon_id"]),
         )
+        recipe_signatures[row["recipe_index"]] = (
+            row["recipe_type_id"],
+            row["recipe_mode_id"],
+            row["recipe_icon_id"],
+        )
+
+    grind_segment = _read_segments(
+        conn, data, since, recipe_types, recipe_modes, icons, recipe_signatures
+    )
 
     # Recent grinds
     rows = conn.execute(
@@ -389,6 +554,7 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
                 trigger=triggers.get(row["grind_trigger_id"]),
                 gbs_enabled=bool(row["recipe_gbs_enabled"]),
                 target=target,
+                segment_key=grind_segment.get(row["grind_id"]),
             )
         )
 
@@ -429,32 +595,10 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
                 recipe_index=row["recipe_index"],
                 target_yield_g=_mg_to_g(row["recipe_brew_weight"]),
                 target_time_s=_ms_to_s(row["recipe_brew_time"]),
+                segment_key=grind_segment.get(row["grind_id"]),
             )
         )
     data.brews_total = conn.execute("SELECT COUNT(*) FROM brew_events").fetchone()[0]
-
-    since_utc = since.astimezone(UTC) if since is not None else None
-    for index in data.recipes:
-        data.recipe_usage[index] = RecipeUsage()
-    for recipe_index, grind_time_raw, has_brew in conn.execute(
-        """
-        SELECT g.recipe_index, g.grind_date_time,
-               EXISTS (SELECT 1 FROM brew_events b WHERE b.grind_id = g.grind_id)
-        FROM grind_log g WHERE g.grind_successfull = 1
-        """
-    ):
-        usage = (
-            data.recipe_usage.setdefault(recipe_index, RecipeUsage())
-            if recipe_index is not None
-            else data.usage_without_slot
-        )
-        usage.total += 1
-        grind_time = _parse_time(grind_time_raw)
-        if since_utc is not None and grind_time is not None and grind_time >= since_utc:
-            data.grinds_since += 1
-            if has_brew:
-                data.brews_since += 1
-            usage.today += 1
 
     # Active alerts: a row with alert_active = 1 is cleared by a later row whose
     # alert_related_id points to it.
@@ -499,3 +643,24 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
             data.predicted_grind_size_um = round(float(size), 1)
 
     return data
+
+
+def suggest_name(data: GrinderData, segment: RecipeSegment) -> str | None:
+    """Best existing name for a (new) segment.
+
+    Prefers the newest named segment with the same type, mode and icon (a recipe
+    that moved to another slot), then one with the same type, then the name the
+    same slot had before.
+    """
+    named = [s for k, s in data.segments.items() if k in data.segment_names and k != segment.key]
+    for match in (
+        lambda s: (
+            (s.recipe_type, s.mode, s.icon) == (segment.recipe_type, segment.mode, segment.icon)
+        ),
+        lambda s: s.recipe_type == segment.recipe_type,
+        lambda s: s.slot == segment.slot,
+    ):
+        candidates = [s for s in named if match(s)]
+        if candidates:
+            return data.segment_names[candidates[-1].key]
+    return None

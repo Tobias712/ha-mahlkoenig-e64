@@ -85,5 +85,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> bool
 
 async def async_remove_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> None:
     """Clean up repair issues when the entry is removed."""
-    for issue in ("certificate_changed", "schema_unknown", "schema_incompatible"):
-        ir.async_delete_issue(hass, DOMAIN, f"{issue}_{entry.entry_id}")
+    registry = ir.async_get(hass)
+    for domain, issue_id in list(registry.issues):
+        if domain == DOMAIN and entry.entry_id in issue_id:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)

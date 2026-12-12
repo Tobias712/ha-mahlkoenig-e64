@@ -36,12 +36,13 @@ from homeassistant.util import dt as dt_util
 
 from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import (
+    CONF_KNOWN_SEGMENTS,
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
-    CONF_RECIPE_NAMES,
     CONF_SAFETY_INTERVAL,
     CONF_SCAN_INTERVAL,
+    CONF_SEGMENT_NAMES,
     CONF_TRIGGER_MODE,
     DEFAULT_POWER_THRESHOLD,
     DEFAULT_SAFETY_INTERVAL,
@@ -49,6 +50,7 @@ from .const import (
     DEVICE_INFO_REFRESH,
     DOMAIN,
     ISSUE_CERT_CHANGED,
+    ISSUE_RECIPE_CHANGED,
     ISSUE_SCHEMA_INCOMPATIBLE,
     ISSUE_SCHEMA_UNKNOWN,
     KNOWN_SCHEMA_VERSIONS,
@@ -113,6 +115,8 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         self._scheduled: dict[datetime, CALLBACK_TYPE] = {}
         self._listeners: list[CALLBACK_TYPE] = []
         self._last_motion_trigger: datetime | None = None
+        # Segments that appeared with the latest refresh (read by the event entity)
+        self.new_segments: list[str] = []
 
     # ------------------------------------------------------------------ data
     async def _async_update_data(self) -> GrinderData:
@@ -155,7 +159,8 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
             # previous values and retry with the next download.
             raise UpdateFailed(f"Unusable database copy: {err}") from err
         self._delete_issue(ISSUE_SCHEMA_INCOMPATIBLE)
-        data.recipe_names = recipe_names_from_options(self.config_entry.options)
+        data.segment_names = segment_names_from_options(self.config_entry.options)
+        self._check_new_segments(data)
 
         if data.schema_version is not None and data.schema_version not in KNOWN_SCHEMA_VERSIONS:
             self._create_issue(
@@ -263,6 +268,46 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
             unsub()
         self._scheduled.clear()
 
+    # ------------------------------------------------------- recipe changes
+    def _check_new_segments(self, data: GrinderData) -> None:
+        """Report recipe segments that appeared since the last refresh.
+
+        On the first run every existing segment counts as known, so only real
+        changes made later on the grinder lead to a repair issue.
+        """
+        entry = self.config_entry
+        known = entry.options.get(CONF_KNOWN_SEGMENTS)
+        if known is None:
+            self.new_segments = []
+            self._save_known(list(data.segments))
+            return
+        self.new_segments = [k for k in data.segments if k not in known]
+        if not self.new_segments:
+            return
+        for key in self.new_segments:
+            if key in data.segment_names:
+                continue
+            segment = data.segments[key]
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                f"{ISSUE_RECIPE_CHANGED}_{entry.entry_id}_{key}",
+                is_fixable=True,
+                is_persistent=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_RECIPE_CHANGED,
+                translation_placeholders={
+                    "title": entry.title,
+                    "recipe": segment.default_label(current=True),
+                },
+                data={"entry_id": entry.entry_id, "segment": key},
+            )
+        self._save_known([*known, *self.new_segments])
+
+    def _save_known(self, keys: list[str]) -> None:
+        options = {**self.config_entry.options, CONF_KNOWN_SEGMENTS: sorted(set(keys))}
+        self.hass.config_entries.async_update_entry(self.config_entry, options=options)
+
     # ---------------------------------------------------------------- issues
     def _issue_id(self, issue: str) -> str:
         return f"{issue}_{self.config_entry.entry_id}"
@@ -287,13 +332,13 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(issue))
 
 
-def recipe_names_from_options(options: Mapping[str, Any]) -> dict[int, str]:
-    """Return the user's recipe names keyed by slot number."""
-    names: dict[int, str] = {}
-    for key, value in (options.get(CONF_RECIPE_NAMES) or {}).items():
-        if str(key).isdigit() and isinstance(value, str) and value.strip():
-            names[int(key)] = value.strip()
-    return names
+def segment_names_from_options(options: Mapping[str, Any]) -> dict[str, str]:
+    """Return the user's recipe names keyed by segment."""
+    return {
+        str(key): value.strip()
+        for key, value in (options.get(CONF_SEGMENT_NAMES) or {}).items()
+        if isinstance(value, str) and value.strip()
+    }
 
 
 def _as_float(state: object) -> float | None:

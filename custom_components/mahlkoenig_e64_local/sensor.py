@@ -16,8 +16,8 @@ from homeassistant.components.sensor import (
 from homeassistant.const import EntityCategory, UnitOfMass, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import slugify
 
-from .const import RECIPE_SLOTS
 from .coordinator import E64ConfigEntry
 from .entity import E64Entity
 from .parser import GrinderData
@@ -68,7 +68,7 @@ def _grind_attrs(d: GrinderData) -> dict[str, Any] | None:
     return {
         "successful": g.successful,
         "trigger": g.trigger,
-        "recipe": d.recipe_label(g.recipe_index),
+        "recipe": d.segment_label(g.segment_key),
         "recipe_index": g.recipe_index,
         "recipe_type": g.recipe_type,
         "grind_by_sync": g.gbs_enabled,
@@ -82,7 +82,7 @@ def _shot_attrs(d: GrinderData) -> dict[str, Any] | None:
     if b is None:
         return None
     return {
-        "recipe": d.recipe_label(b.recipe_index),
+        "recipe": d.segment_label(b.segment_key),
         "recipe_index": b.recipe_index,
         "dose_g": b.dose_g,
         "target_yield_g": b.target_yield_g,
@@ -97,14 +97,11 @@ def _recipe_attrs(d: GrinderData) -> dict[str, Any] | None:
     r = d.selected_recipe
     if r is None:
         return None
-    usage = d.recipe_usage.get(r.index)
     return {
         "recipe_index": r.index,
+        "recipe_segment": d.slot_segment.get(r.index),
         "mode": r.mode,
         "recipe_type": r.recipe_type,
-        "grinds_total": usage.total if usage else None,
-        "grinds_today": usage.today if usage else None,
-        "grinds_without_recipe_slot": d.usage_without_slot.total,
         "dose_g": r.dose_g,
         "coarseness": r.coarseness,
         "target_brew_time_s": r.brew_time_s,
@@ -162,7 +159,7 @@ SENSORS: tuple[E64SensorDescription, ...] = (
     E64SensorDescription(
         key="last_grind_recipe",
         translation_key="last_grind_recipe",
-        value_fn=lambda d: d.recipe_label(d.last_grind.recipe_index) if d.last_grind else None,
+        value_fn=lambda d: d.segment_label(d.last_grind.segment_key) if d.last_grind else None,
         attrs_fn=_grind_attrs,
     ),
     E64SensorDescription(
@@ -330,11 +327,14 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [E64Sensor(entry, description) for description in SENSORS]
     entities.append(E64LastDownloadSensor(entry))
     data = entry.runtime_data.coordinator.data
-    entities.extend(
-        E64RecipeUsageSensor(entry, index)
-        for index in sorted(set(data.recipes) | set(data.recipe_usage))
-        if index in RECIPE_SLOTS
-    )
+    # One counter per recipe: every named recipe (all its segments, also across
+    # slots) and every unnamed recipe a slot holds now. Old unnamed segments
+    # have no own counter; they still count in the type counters.
+    for group in data.recipe_groups():
+        named = group not in data.segments
+        if named or data.is_current(group):
+            entities.append(E64RecipeGroupSensor(entry, group, named))
+    entities.extend(E64RecipeTypeSensor(entry, rtype) for rtype in sorted(data.type_usage))
     async_add_entities(entities)
 
 
@@ -384,46 +384,87 @@ class E64LastDownloadSensor(E64Entity, SensorEntity):
         }
 
 
-class E64RecipeUsageSensor(E64Entity, SensorEntity):
-    """Successful grinds of one recipe slot (long-term statistics per recipe)."""
+class E64RecipeGroupSensor(E64Entity, SensorEntity):
+    """Successful grinds of one recipe (by name, or one unnamed segment).
+
+    total_increasing, so Home Assistant keeps long-term statistics per recipe.
+    """
 
     _attr_translation_key = "recipe_grinds"
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
 
-    def __init__(self, entry: E64ConfigEntry, index: int) -> None:
-        super().__init__(entry, f"recipe_{index}_grinds")
-        self._index = index
+    def __init__(self, entry: E64ConfigEntry, group: str, named: bool) -> None:
+        key = f"recipe_{slugify(group)}" if named else f"recipe_segment_{slugify(group)}"
+        super().__init__(entry, key)
+        self._group = group
+        self._named = named
         data = self.coordinator.data
-        self._attr_translation_placeholders = {"name": data.recipe_label(index) or str(index)}
-        recipe = data.recipes.get(index)
-        # Unused slots stay hidden until the user enables them.
-        self._attr_entity_registry_enabled_default = bool(recipe and recipe.active) or bool(
-            data.recipe_usage.get(index) and data.recipe_usage[index].total
-        )
+        label = group if named else (data.segment_label(group) or group)
+        self._attr_translation_placeholders = {"name": label}
+
+    def _segments(self) -> list[Any]:
+        return self.coordinator.data.recipe_groups().get(self._group, [])
 
     @property
     def native_value(self) -> int:
         """Return the number of successful grinds with this recipe."""
-        usage = self.coordinator.data.recipe_usage.get(self._index)
+        return sum(s.usage.total for s in self._segments())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Today's count, share and the segments that make up this recipe."""
+        data = self.coordinator.data
+        segments = self._segments()
+        total = sum(s.usage.total for s in segments)
+        return {
+            "recipe": self._group if self._named else data.segment_label(self._group),
+            "grinds_today": sum(s.usage.today for s in segments),
+            "share_percent": round(100 * total / data.grinds_successful, 1)
+            if data.grinds_successful
+            else None,
+            "current_slots": sorted(s.slot for s in segments if data.is_current(s.key)),
+            "segments": [
+                {
+                    "slot": s.slot,
+                    "recipe_type": s.recipe_type,
+                    "mode": s.mode,
+                    "from": s.first_time.date().isoformat() if s.first_time else None,
+                    "to": None
+                    if data.is_current(s.key)
+                    else (s.last_time.date().isoformat() if s.last_time else None),
+                    "grinds": s.usage.total,
+                }
+                for s in segments
+            ],
+        }
+
+
+class E64RecipeTypeSensor(E64Entity, SensorEntity):
+    """Successful grinds per recipe type (DoubleShot, SingleShot, ...)."""
+
+    _attr_translation_key = "type_grinds"
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def __init__(self, entry: E64ConfigEntry, recipe_type: str) -> None:
+        super().__init__(entry, f"type_{slugify(recipe_type)}_grinds")
+        self._type = recipe_type
+        self._attr_translation_placeholders = {"type": recipe_type}
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of successful grinds of this type."""
+        usage = self.coordinator.data.type_usage.get(self._type)
         return usage.total if usage else 0
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Today's count, share and the recipe's current settings."""
+        """Today's count and share."""
         data = self.coordinator.data
-        usage = data.recipe_usage.get(self._index)
+        usage = data.type_usage.get(self._type)
         total = usage.total if usage else 0
-        recipe = data.recipes.get(self._index)
         return {
-            "recipe": data.recipe_label(self._index),
-            "recipe_index": self._index,
             "grinds_today": usage.today if usage else 0,
             "share_percent": round(100 * total / data.grinds_successful, 1)
             if data.grinds_successful
             else None,
-            "active": recipe.active if recipe else None,
-            "mode": recipe.mode if recipe else None,
-            "recipe_type": recipe.recipe_type if recipe else None,
-            "dose_g": recipe.dose_g if recipe else None,
-            "coarseness": recipe.coarseness if recipe else None,
         }

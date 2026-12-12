@@ -27,9 +27,11 @@ DEFAULT_SCAN_INTERVAL: Final = 900  # s, interval mode
 MIN_SCAN_INTERVAL: Final = 120
 MAX_SCAN_INTERVAL: Final = 86400
 
-# Options: user-chosen recipe names ({"1": "Hausmischung", ...}); the grinder stores none
-CONF_RECIPE_NAMES: Final = "recipe_names"
-RECIPE_SLOTS: Final = range(1, 7)  # the E64 WS has six recipe slots
+# Options: user-chosen names per recipe segment ({"1:8": "Hausmischung", ...});
+# the grinder stores no names. See parser.RecipeSegment.
+CONF_SEGMENT_NAMES: Final = "segment_names"
+# Segments the user has already been told about (no repair issue for these)
+CONF_KNOWN_SEGMENTS: Final = "known_segments"
 
 CONF_SAFETY_INTERVAL: Final = "safety_interval"
 DEFAULT_SAFETY_INTERVAL: Final = 6  # h, catch-up download in trigger modes
@@ -58,3 +60,4 @@ MAX_DOWNLOAD_BYTES: Final = 20 * 1024 * 1024
 ISSUE_CERT_CHANGED: Final = "certificate_changed"
 ISSUE_SCHEMA_UNKNOWN: Final = "schema_unknown"
 ISSUE_SCHEMA_INCOMPATIBLE: Final = "schema_incompatible"
+ISSUE_RECIPE_CHANGED: Final = "recipe_changed"

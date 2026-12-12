@@ -133,16 +133,11 @@
       },
       "recipe_names": {
         "title": "Rezeptnamen",
-        "description": "Die Mühle speichert für ihre Rezepte keine Namen, nur Nummer und Typ. Vergib hier Namen, damit du die Rezepte in Sensoren, Ereignissen und Statistiken wiedererkennst. Leere Felder zeigen z. B. „Rezept 2 · DoubleShot“.\n\nAktuelle Rezepte der Mühle:\n{recipes}\n\nDie Namen hängen an der Rezeptnummer: Wenn du Rezepte an der Mühle tauschst, passe die Namen hier an.",
-        "data": {
-          "recipe_1": "Rezept 1",
-          "recipe_2": "Rezept 2",
-          "recipe_3": "Rezept 3",
-          "recipe_4": "Rezept 4",
-          "recipe_5": "Rezept 5",
-          "recipe_6": "Rezept 6"
-        }
+        "description": "Die Mühle speichert für ihre Rezepte keine Namen und kennt nur die Plätze 1–6. Jede Zeile ist ein Zeitraum, in dem ein Platz ein bestimmtes Rezept hatte; ein neuer Zeitraum beginnt, wenn sich Typ, Modus oder Symbol des Platzes ändern. Wähle einen Namen oder tippe einen neuen ein.\n\n**Gleicher Name = gleiches Rezept:** Gib einem Rezept, das auf einen anderen Platz umgezogen ist, denselben Namen – dann wird seine Statistik zusammengezählt. Leere Felder zeigen die Standardbezeichnung."
       }
+    },
+    "abort": {
+      "no_recipes": "Noch keine Rezeptdaten – bitte den ersten Abruf abwarten."
     }
   },
   "selector": {
@@ -166,6 +161,24 @@
     "schema_incompatible": {
       "title": "{title}: inkompatible Datenbank",
       "description": "Die Datenbank der Mühle enthält nicht mehr alles, was diese Integration braucht – vermutlich nach einem Firmware-Update. Die Sensoren bleiben bis zu einem Update der Integration nicht verfügbar. Details: {details}"
+    },
+    "recipe_changed": {
+      "title": "{title}: Rezept geändert – {recipe}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Rezept benennen",
+            "description": "Auf Platz {slot} der Mühle liegt jetzt ein anderes Rezept: {recipe}.\n\nGib ihm einen Namen oder wähle einen bestehenden (Vorschlag: {suggestion}). Rezepte mit gleichem Namen werden in der Statistik zusammengezählt. Leer lassen, um die Standardbezeichnung zu behalten.",
+            "data": {
+              "name": "Rezeptname"
+            }
+          }
+        },
+        "abort": {
+          "not_loaded": "Die Integration ist nicht geladen.",
+          "segment_gone": "Dieses Rezept ist nicht mehr in den Daten der Mühle."
+        }
+      }
     }
   },
   "entity": {
@@ -191,6 +204,16 @@
           "event_type": {
             "state": {
               "shot": "Shot"
+            }
+          }
+        }
+      },
+      "recipe_changed": {
+        "name": "Rezeptänderung",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "recipe_changed": "Rezept geändert"
             }
           }
         }
@@ -274,6 +297,9 @@
       },
       "recipe_grinds": {
         "name": "Mahlvorgänge {name}"
+      },
+      "type_grinds": {
+        "name": "Mahlvorgänge {type}"
       }
     }
   }

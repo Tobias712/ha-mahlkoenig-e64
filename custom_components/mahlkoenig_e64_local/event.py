@@ -17,6 +17,7 @@ PARALLEL_UPDATES = 0
 
 EVENT_GRIND = "grind"
 EVENT_SHOT = "shot"
+EVENT_RECIPE_CHANGED = "recipe_changed"
 
 
 async def async_setup_entry(
@@ -25,7 +26,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up event entities."""
-    async_add_entities([E64GrindEvent(entry), E64ShotEvent(entry)])
+    async_add_entities([E64GrindEvent(entry), E64ShotEvent(entry), E64RecipeChangeEvent(entry)])
 
 
 class E64GrindEvent(E64Entity, EventEntity):
@@ -52,7 +53,7 @@ class E64GrindEvent(E64Entity, EventEntity):
                     "weight_g": grind.weight_g,
                     "duration_s": grind.duration_s,
                     "disc_distance_um": grind.disc_distance_um,
-                    "recipe": self.coordinator.data.recipe_label(grind.recipe_index),
+                    "recipe": self.coordinator.data.segment_label(grind.segment_key),
                     "recipe_index": grind.recipe_index,
                     "recipe_type": grind.recipe_type,
                     "successful": grind.successful,
@@ -96,7 +97,7 @@ class E64ShotEvent(E64Entity, EventEntity):
                     "dose_g": brew.dose_g,
                     "ratio": brew.ratio,
                     "valid": brew.valid,
-                    "recipe": self.coordinator.data.recipe_label(brew.recipe_index),
+                    "recipe": self.coordinator.data.segment_label(brew.segment_key),
                     "recipe_index": brew.recipe_index,
                     "target_yield_g": brew.target_yield_g,
                     "yield_deviation_g": brew.yield_deviation_g,
@@ -106,6 +107,45 @@ class E64ShotEvent(E64Entity, EventEntity):
             )
             self._last_id = brew.brew_id
         if new:
+            self.async_write_ha_state()
+        else:
+            super()._handle_coordinator_update()
+
+
+class E64RecipeChangeEvent(E64Entity, EventEntity):
+    """Fires when a recipe slot was reconfigured on the grinder.
+
+    Use it in an automation to send a push notification; the naming dialog
+    itself is a repair issue (Settings → Repairs).
+    """
+
+    _attr_translation_key = "recipe_changed"
+    _attr_event_types = [EVENT_RECIPE_CHANGED]
+
+    def __init__(self, entry: E64ConfigEntry) -> None:
+        super().__init__(entry, "recipe_changed_event")
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        data = self.coordinator.data
+        fired = False
+        for key in self.coordinator.new_segments:
+            segment = data.segments.get(key)
+            if segment is None:
+                continue
+            self._trigger_event(
+                EVENT_RECIPE_CHANGED,
+                {
+                    "slot": segment.slot,
+                    "recipe_type": segment.recipe_type,
+                    "mode": segment.mode,
+                    "icon": segment.icon,
+                    "recipe": data.segment_label(key),
+                    "named": key in data.segment_names,
+                },
+            )
+            fired = True
+        if fired:
             self.async_write_ha_state()
         else:
             super()._handle_coordinator_update()

@@ -33,7 +33,14 @@ LOOKUPS = {
 }
 
 
-def build_db(*, wal: bool = True, version: str = "31", drop_column: bool = False) -> bytes:
+def build_db(
+    *,
+    wal: bool = True,
+    version: str = "31",
+    drop_column: bool = False,
+    reconfigure_slot1: bool = False,
+    grind_after_reconfigure: bool = False,
+) -> bytes:
     """Return the bytes of a synthetic database."""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "fixture.db"
@@ -101,6 +108,22 @@ def build_db(*, wal: bool = True, version: str = "31", drop_column: bool = False
                 ("Wifi.StaPassword", "TEST-PASSWORD-SHOULD-NOT-LEAK"),
             ],
         )
+        if reconfigure_slot1:  # slot 1 becomes a double shot (type + icon change)
+            conn.execute(
+                "INSERT INTO recipe_data (recipe_data_id, recipe_uuid, recipe_mode_id,"
+                " recipe_amount, recipe_type_id, recipe_icon_id, recipe_coarseness,"
+                " recipe_brew_time, recipe_brew_weight) VALUES (4, 'r1-new', 2, 18000, 2, 3,"
+                " 128, 25000, 40000)"
+            )
+            conn.execute("UPDATE recipe_entries SET recipe_data_id = 4 WHERE recipe_index = 1")
+            if grind_after_reconfigure:
+                conn.execute(
+                    "INSERT INTO grind_log (grind_id, grind_uuid, grind_date_time, recipe_index,"
+                    " recipe_data_id, grind_ddd, grind_duration, grind_duration_noload,"
+                    " grind_weight, grind_successfull, grind_trigger_id, recipe_gbs_enabled)"
+                    " VALUES (5, 'g5', '2026-12-12T08:00:00Z', 1, 4, 1280, 8000, 0, 18050, 1,"
+                    " 3, 1)"
+                )
         if drop_column:
             conn.execute("ALTER TABLE brew_events DROP COLUMN brew_mass")
         conn.commit()

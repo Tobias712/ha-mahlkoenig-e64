@@ -133,16 +133,11 @@
       },
       "recipe_names": {
         "title": "Recipe names",
-        "description": "The grinder stores no names for its recipes, only number and type. Give the slots names so you can recognise them in sensors, events and statistics. Empty fields show e.g. “Rezept 2 · DoubleShot”.\n\nCurrent recipes on the grinder:\n{recipes}\n\nNames belong to the slot number: if you swap recipes on the grinder, adjust the names here.",
-        "data": {
-          "recipe_1": "Recipe 1",
-          "recipe_2": "Recipe 2",
-          "recipe_3": "Recipe 3",
-          "recipe_4": "Recipe 4",
-          "recipe_5": "Recipe 5",
-          "recipe_6": "Recipe 6"
-        }
+        "description": "The grinder stores no names for its recipes and only knows slots 1–6. Each line is a period in which a slot held one recipe; a new period starts when type, mode or icon of the slot change. Choose a name or type a new one.\n\n**Same name = same recipe:** give a recipe that moved to another slot the same name, and its statistics are counted together. Empty fields show the default label."
       }
+    },
+    "abort": {
+      "no_recipes": "No recipe data yet – wait for the first download."
     }
   },
   "selector": {
@@ -166,6 +161,24 @@
     "schema_incompatible": {
       "title": "{title}: incompatible database",
       "description": "The grinder database no longer contains everything this integration needs, probably after a firmware update. Sensors stay unavailable until the integration is updated. Details: {details}"
+    },
+    "recipe_changed": {
+      "title": "{title}: recipe changed – {recipe}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Name the recipe",
+            "description": "Slot {slot} of the grinder now holds a different recipe: {recipe}.\n\nGive it a name or choose an existing one (suggestion: {suggestion}). Recipes with the same name are counted together in the statistics. Leave empty to keep the default label.",
+            "data": {
+              "name": "Recipe name"
+            }
+          }
+        },
+        "abort": {
+          "not_loaded": "The integration is not loaded.",
+          "segment_gone": "This recipe is no longer in the grinder data."
+        }
+      }
     }
   },
   "entity": {
@@ -191,6 +204,16 @@
           "event_type": {
             "state": {
               "shot": "Shot"
+            }
+          }
+        }
+      },
+      "recipe_changed": {
+        "name": "Recipe change",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "recipe_changed": "Recipe changed"
             }
           }
         }
@@ -274,6 +297,9 @@
       },
       "recipe_grinds": {
         "name": "Grinds {name}"
+      },
+      "type_grinds": {
+        "name": "Grinds {type}"
       }
     }
   }
