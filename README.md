@@ -97,6 +97,26 @@ Nach erkannter Bewegung im Raum der Mühle wird nach 2, 7 und 20 Minuten abgeruf
 
 Regelmäßiger Abruf unabhängig von der Nutzung, mindestens alle 120 s, Standard 15 Minuten. Nur sinnvoll, wenn kein passender Sensor vorhanden ist.
 
+## Dashboard
+
+Die Integration bringt eine fertige Ansicht mit – als **Dashboard-Strategy**. Sie wird automatisch geladen; eine Ressource muss nicht eingetragen werden. Die Ansicht sucht die Entitäten über das Gerät (nicht über Entitäts-IDs) und die Rezepte über die Statistik, passt sich also an Umbenennungen und neue Rezeptnamen selbst an. Sprache: Deutsch oder Englisch, je nach Profil.
+
+**Als eigenes Dashboard:** *Einstellungen → Dashboards → Dashboard hinzufügen → „Mahlkönig E64 (Kaffee)“*.
+
+**Als Ansicht in einem bestehenden Dashboard** (Raw-Konfiguration):
+
+```yaml
+views:
+  - title: Kaffee
+    path: kaffee
+    icon: mdi:coffee
+    strategy:
+      type: custom:mahlkoenig-e64
+      # device_id: …   nur nötig bei mehreren Mühlen
+```
+
+Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist), Tageszähler (Warnungen nur, wenn aktiv) und Langzeitstatistik (Mahlungen pro Tag und Woche nach Rezept und Typ, Tagesmittel für Out, Extraktionszeit, Brew Ratio und Scheibenabstand).
+
 ## Entitäten
 
 | Bereich | Entitäten |

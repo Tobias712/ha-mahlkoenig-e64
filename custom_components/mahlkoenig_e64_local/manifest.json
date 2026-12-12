@@ -8,6 +8,10 @@
     "@Tobias712"
   ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
   "dhcp": [
     {
       "hostname": "hemrohsg*"
@@ -21,5 +25,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Tobias712/ha-mahlkoenig-e64-local/issues",
   "requirements": [],
-  "version": "0.7.3"
+  "version": "0.8.0"
 }

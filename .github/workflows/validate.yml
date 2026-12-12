@@ -23,6 +23,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+      - run: node tests/js/strategy.test.mjs
 
   hassfest:
     name: Hassfest

@@ -2,18 +2,43 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import aiohttp
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, Platform, __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .api import E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import CONF_CERT_FINGERPRINT, DOMAIN, ISSUE_CERT_CHANGED
 from .coordinator import E64ConfigEntry, E64Coordinator, E64RuntimeData
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
+
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# Dashboard/view strategy "custom:mahlkoenig-e64", loaded by the frontend
+# automatically (no manual dashboard resource needed).
+STRATEGY_URL = f"/{DOMAIN}/mahlkoenig-e64-strategy.js"
+STRATEGY_FILE = Path(__file__).parent / "frontend" / "mahlkoenig-e64-strategy.js"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the dashboard strategy and register it with the frontend."""
+    integration = await async_get_integration(hass, DOMAIN)
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(STRATEGY_URL, str(STRATEGY_FILE), cache_headers=False)]
+    )
+    # The version in the URL makes browsers fetch the new file after an update.
+    add_extra_js_url(hass, f"{STRATEGY_URL}?v={integration.version}")
+    return True
 
 
 def create_session(hass: HomeAssistant) -> aiohttp.ClientSession:
