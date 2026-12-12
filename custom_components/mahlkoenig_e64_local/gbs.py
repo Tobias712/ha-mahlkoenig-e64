@@ -99,6 +99,12 @@ class E64GrindBySync:
         return lambda: self._listeners.remove(update)
 
     @callback
+    def _async_status_tick(self, _now: Any) -> None:
+        # A @callback runs in the event loop; a plain lambda would run in a
+        # worker thread and write entity states from there.
+        self._notify()
+
+    @callback
     def _notify(self) -> None:
         for update in list(self._listeners):
             update()
@@ -147,7 +153,7 @@ class E64GrindBySync:
             ir.async_delete_issue(self.hass, DOMAIN, f"{ISSUE_GBS_PORT}_{self.entry.entry_id}")
         # Refresh the status sensor now and then: "not connected" has no event of its own.
         self._unsubs.append(
-            async_track_time_interval(self.hass, lambda _now: self._notify(), STATUS_INTERVAL)
+            async_track_time_interval(self.hass, self._async_status_tick, STATUS_INTERVAL)
         )
         entities = [self.weight_entity] + ([self.timer_entity] if self.timer_entity else [])
         self._unsubs.append(
