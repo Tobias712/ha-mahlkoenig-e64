@@ -98,7 +98,7 @@ def build_db(
             "INSERT INTO settings (key, value) VALUES (?,?)",
             [
                 ("Version", version),
-                ("Grinding.SelectedRecipeIndex", "2"),
+                ("Grinding.SelectedRecipeIndex", "1"),  # 0-based: slot 2
                 ("Standby.ActivationTimeSec", "1800"),
                 (
                     "Gbs.State.EffectiveGrindSizePrediction",

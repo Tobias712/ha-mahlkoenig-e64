@@ -732,7 +732,9 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     if (value := settings.get("Version")) and value.isdigit():
         data.schema_version = int(value)
     if (value := settings.get("Grinding.SelectedRecipeIndex")) and value.isdigit():
-        data.selected_recipe_index = int(value)
+        # The setting counts from 0, recipe slots (recipe_index) from 1:
+        # confirmed on the grinder, slot 1 selected -> "0", slot 2 -> "1".
+        data.selected_recipe_index = int(value) + 1
     if (value := settings.get("Standby.ActivationTimeSec")) and value.isdigit():
         data.standby_after_s = int(value)
     if value := settings.get("Gbs.State.EffectiveGrindSizePrediction"):
