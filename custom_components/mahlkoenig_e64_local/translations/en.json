@@ -46,7 +46,7 @@
           "power_entity": "Power sensor",
           "power_threshold": "Threshold",
           "min_duration": "Minimum duration",
-          "condition_entity": "Condition (optional)",
+          "condition_entity": "Condition (optional): presence, motion, light or switch",
           "safety_interval": "Safety interval"
         },
         "data_description": {
@@ -61,7 +61,7 @@
         "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. With a **condition** the integration only reacts while e.g. the espresso machine is switched on (its plug switch) – this saves downloads when someone enters the kitchen without making coffee. The **safety interval** additionally downloads at that interval.",
         "data": {
           "motion_entity": "Motion / presence sensor",
-          "condition_entity": "Condition (optional)",
+          "condition_entity": "Condition (optional): presence, motion, light or switch",
           "safety_interval": "Safety interval"
         },
         "data_description": {
@@ -78,12 +78,12 @@
       },
       "machine": {
         "title": "Smart plug on the espresso machine",
-        "description": "Select the power sensor of the smart plug the **espresso machine** is connected to.\n\n**How a shot is detected:** An espresso machine keeps its boiler warm with short heating pulses that drop back to standby after one or two readings. After a shot it reheats the water that was drawn – the power then stays above standby **without interruption** for a minute or more. A download is triggered when the power stays above the **threshold** for at least the **minimum duration**.\n\n**Example from a tested setup** (Zigbee plug, reading about every 10 s): keep-warm = pulses of 300–1,300 W for 10–30 s, then about 2 W; after a shot 160–1,300 W without interruption, 1–4 minutes in the morning, only about 45 s after a single shot when the machine has been hot for hours. Hence the suggestions **100 W** and **40 s**. The minimum duration must be longer than the longest keep-warm pulses and shorter than the shortest reheating. Check your sensor in the history view and adjust the values if your machine heats differently.\n\n**Limits:** heating up after switching on, steaming milk or hot water also trigger downloads. A **condition** (e.g. a presence sensor in the kitchen) avoids downloads when the machine is switched on automatically in the morning. The diagnostic sensor “Last database download” shows whether every shot is detected.",
+        "description": "Select the power sensor of the smart plug the **espresso machine** is connected to.\n\n**How a shot is detected:** An espresso machine keeps its boiler warm with short heating pulses that drop back to standby after one or two readings. After a shot it reheats the water that was drawn – the power then stays above standby **without interruption** for a minute or more. A download is triggered when the power stays above the **threshold** for at least the **minimum duration**.\n\n**Example from a tested setup** (Zigbee plug, reading about every 10 s): keep-warm = pulses of 300–1,300 W for 10–30 s, then about 2 W; after a shot 160–1,300 W without interruption, 1–4 minutes in the morning, only about 45 s after a single shot when the machine has been hot for hours. Hence the suggestions **100 W** and **40 s**. The minimum duration must be longer than the longest keep-warm pulses and shorter than the shortest reheating. Check your sensor in the history view and adjust the values if your machine heats differently.\n\n**Condition (optional):** choose any entity with an on/off state – a **presence or motion sensor** in the kitchen, a **light** (e.g. the kitchen light), a **switch** (e.g. the espresso machine's switch) or an input boolean. The integration then only reacts while this entity is on or was on in the last 5 minutes. Leave empty to react always.\n\n**Limits:** heating up after switching on, steaming milk or hot water also trigger downloads. A **condition** (e.g. a presence sensor in the kitchen) avoids downloads when the machine is switched on automatically in the morning. The diagnostic sensor “Last database download” shows whether every shot is detected.",
         "data": {
           "power_entity": "Power sensor",
           "power_threshold": "Threshold",
           "min_duration": "Minimum duration",
-          "condition_entity": "Condition (optional)",
+          "condition_entity": "Condition (optional): presence, motion, light or switch",
           "safety_interval": "Safety interval"
         },
         "data_description": {
@@ -144,7 +144,7 @@
           "power_entity": "Power sensor",
           "power_threshold": "Threshold",
           "min_duration": "Minimum duration",
-          "condition_entity": "Condition (optional)",
+          "condition_entity": "Condition (optional): presence, motion, light or switch",
           "safety_interval": "Safety interval"
         },
         "data_description": {
@@ -159,7 +159,7 @@
         "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. With a **condition** the integration only reacts while e.g. the espresso machine is switched on (its plug switch) – this saves downloads when someone enters the kitchen without making coffee. The **safety interval** additionally downloads at that interval.",
         "data": {
           "motion_entity": "Motion / presence sensor",
-          "condition_entity": "Condition (optional)",
+          "condition_entity": "Condition (optional): presence, motion, light or switch",
           "safety_interval": "Safety interval"
         },
         "data_description": {
@@ -180,12 +180,12 @@
       },
       "machine": {
         "title": "Smart plug on the espresso machine",
-        "description": "Select the power sensor of the smart plug the **espresso machine** is connected to.\n\n**How a shot is detected:** An espresso machine keeps its boiler warm with short heating pulses that drop back to standby after one or two readings. After a shot it reheats the water that was drawn – the power then stays above standby **without interruption** for a minute or more. A download is triggered when the power stays above the **threshold** for at least the **minimum duration**.\n\n**Example from a tested setup** (Zigbee plug, reading about every 10 s): keep-warm = pulses of 300–1,300 W for 10–30 s, then about 2 W; after a shot 160–1,300 W without interruption, 1–4 minutes in the morning, only about 45 s after a single shot when the machine has been hot for hours. Hence the suggestions **100 W** and **40 s**. The minimum duration must be longer than the longest keep-warm pulses and shorter than the shortest reheating. Check your sensor in the history view and adjust the values if your machine heats differently.\n\n**Limits:** heating up after switching on, steaming milk or hot water also trigger downloads. A **condition** (e.g. a presence sensor in the kitchen) avoids downloads when the machine is switched on automatically in the morning. The diagnostic sensor “Last database download” shows whether every shot is detected.",
+        "description": "Select the power sensor of the smart plug the **espresso machine** is connected to.\n\n**How a shot is detected:** An espresso machine keeps its boiler warm with short heating pulses that drop back to standby after one or two readings. After a shot it reheats the water that was drawn – the power then stays above standby **without interruption** for a minute or more. A download is triggered when the power stays above the **threshold** for at least the **minimum duration**.\n\n**Example from a tested setup** (Zigbee plug, reading about every 10 s): keep-warm = pulses of 300–1,300 W for 10–30 s, then about 2 W; after a shot 160–1,300 W without interruption, 1–4 minutes in the morning, only about 45 s after a single shot when the machine has been hot for hours. Hence the suggestions **100 W** and **40 s**. The minimum duration must be longer than the longest keep-warm pulses and shorter than the shortest reheating. Check your sensor in the history view and adjust the values if your machine heats differently.\n\n**Condition (optional):** choose any entity with an on/off state – a **presence or motion sensor** in the kitchen, a **light** (e.g. the kitchen light), a **switch** (e.g. the espresso machine's switch) or an input boolean. The integration then only reacts while this entity is on or was on in the last 5 minutes. Leave empty to react always.\n\n**Limits:** heating up after switching on, steaming milk or hot water also trigger downloads. A **condition** (e.g. a presence sensor in the kitchen) avoids downloads when the machine is switched on automatically in the morning. The diagnostic sensor “Last database download” shows whether every shot is detected.",
         "data": {
           "power_entity": "Power sensor",
           "power_threshold": "Threshold",
           "min_duration": "Minimum duration",
-          "condition_entity": "Condition (optional)",
+          "condition_entity": "Condition (optional): presence, motion, light or switch",
           "safety_interval": "Safety interval"
         },
         "data_description": {
