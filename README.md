@@ -72,19 +72,20 @@ Für alle, deren Mühle keinen eigenen Zwischenstecker hat, deren Siebträgermas
 |---|---|---|
 | Leistungssensor | – | Sensor des Zwischensteckers der Kaffeemaschine |
 | Schwellwert | 100 W | deutlich über Standby, unter der Heizleistung |
-| Mindestdauer | 45 s | länger als ein Warmhalte-Impuls, kürzer als das Nachheizen |
+| Mindestdauer | 40 s | länger als ein Warmhalte-Impuls, kürzer als das Nachheizen |
 | Bedingung | Präsenzmelder in der Küche | verhindert Abrufe, wenn die Maschine automatisch eingeschaltet wird |
 
 **Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s):
 
-| Situation | Leistungsverlauf | Ergebnis bei 100 W / 45 s |
+| Situation | Leistungsverlauf | Ergebnis bei 100 W / 40 s |
 |---|---|---|
-| Warmhalten | Impulse von 300–1.100 W für ca. 10 s, danach ca. 2 W | kein Abruf |
-| Nach einem Bezug | 1–4 Minuten durchgehend 160–1.300 W | Abruf |
+| Warmhalten | Impulse von 300–1.300 W für 10–30 s, danach ca. 2 W | kein Abruf |
+| Nach einem Bezug (morgens, Double) | 1–4 Minuten durchgehend 160–1.300 W | Abruf |
+| Nach einem Bezug (Maschine seit Stunden heiß, Single) | etwa 45 s durchgehend 900–1.200 W | Abruf (mit 45 s Mindestdauer knapp verpasst) |
 | Aufheizen nach dem Einschalten | mehrere Minuten hohe Leistung | Abruf (ohne Bedingung) |
 | Milchschäumen, Heißwasser | längeres Nachheizen | Abruf |
 
-**Eigene Werte finden:** In Home Assistant den Leistungssensor der Maschine öffnen und den Verlauf eines Vormittags ansehen. Die Mindestdauer sollte länger sein als die längsten Warmhalte-Impulse und kürzer als das Nachheizen nach einem Bezug; der Schwellwert knapp über dem Standby-Verbrauch liegen. Meldet der Zwischenstecker seltener als alle 10–20 s, die Mindestdauer eher großzügig wählen.
+**Eigene Werte finden:** In Home Assistant den Leistungssensor der Maschine öffnen und den Verlauf eines Vormittags ansehen. Die Mindestdauer sollte länger sein als die längsten Warmhalte-Impulse und kürzer als das kürzeste Nachheizen nach einem Bezug – am besten den Verlauf nachmittags bei heißer Maschine und nach einem Single prüfen, dort ist das Nachheizen am kürzesten; der Schwellwert knapp über dem Standby-Verbrauch liegen. Meldet der Zwischenstecker seltener als alle 10–20 s, die Mindestdauer eher großzügig wählen.
 
 **Grenzen:** Aufheizen, Milchschäumen und Heißwasser lösen zusätzliche Abrufe aus. Das ist unschädlich und kostet nur wenige Abrufe am Tag. Bei einem Espresso direkt nach dem Einschalten fallen Aufheizen und Bezug zusammen; das Sicherheitsintervall oder der nächste Bezug holen ihn dann nach.
 

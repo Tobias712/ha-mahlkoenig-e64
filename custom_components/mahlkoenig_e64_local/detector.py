@@ -11,9 +11,10 @@ Used for two triggers:
   shot, while normal keep-warm pulses are ignored.
 
 Example from a tested setup (espresso machine with boiler, Zigbee plug that
-reports about every 10 s): keep-warm pulses of 300-1,100 W for about 10 s,
-then about 2 W; after a shot 1-4 minutes of 160-1,300 W without dropping back.
-Hence the suggestion 100 W / 45 s.
+reports about every 10 s): keep-warm pulses of 300-1,300 W for 10-30 s,
+then about 2 W; after a shot 45 s (machine hot for hours, single shot) up to
+4 minutes (morning, double shot) of 160-1,300 W without dropping back.
+Hence the suggestion 100 W / 40 s.
 """
 
 from __future__ import annotations

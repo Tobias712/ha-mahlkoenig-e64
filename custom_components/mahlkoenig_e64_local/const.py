@@ -34,10 +34,10 @@ DEFAULT_POWER_THRESHOLD: Final = 50  # W; standby is a few W, the motor several 
 # Minimum time the power must stay above the threshold without interruption.
 CONF_MIN_DURATION: Final = "min_duration"
 DEFAULT_MIN_DURATION: Final = 0  # grinder plug: every rise is a grind
-# Espresso machine: keep-warm pulses last ~10 s, reheating after a shot 1-4 min
+# Espresso machine: keep-warm pulses last 10-30 s, reheating after a shot 45 s to 4 min
 # (values from a tested setup, see detector.py)
 DEFAULT_MACHINE_THRESHOLD: Final = 100
-DEFAULT_MACHINE_MIN_DURATION: Final = 45
+DEFAULT_MACHINE_MIN_DURATION: Final = 40
 
 # Optional condition: only react while this entity is on (e.g. presence in the
 # kitchen, or the espresso machine's switch). "Recently on" counts too.
