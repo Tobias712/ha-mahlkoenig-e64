@@ -36,6 +36,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
+from .cloud_coordinator import E64CloudCoordinator
 from .const import (
     CONDITION_GRACE,
     CONF_CONDITION_ENTITY,
@@ -93,6 +94,7 @@ class E64RuntimeData:
     session: aiohttp.ClientSession
     client: E64Client
     coordinator: E64Coordinator
+    cloud: E64CloudCoordinator | None = None
 
 
 type E64ConfigEntry = ConfigEntry[E64RuntimeData]

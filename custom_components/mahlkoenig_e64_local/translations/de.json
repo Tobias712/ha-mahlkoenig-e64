@@ -126,7 +126,8 @@
         "menu_options": {
           "trigger": "Auslöser für den Datenabruf",
           "recipe_names": "Rezeptnamen",
-          "shot_filter": "Statistik: Shot-Filter"
+          "shot_filter": "Statistik: Shot-Filter",
+          "cloud": "Mahlkönig-Cloud (optional, nur lesend)"
         }
       },
       "trigger": {
@@ -207,10 +208,28 @@
           "min_shot_time_s": "Kürzere Bezüge werden ignoriert.",
           "max_out_percent": "Shots mit mehr Getränk als dieser Anteil des Rezept-Out werden ignoriert (weiterlaufende Waage, Americano). 0 = keine Obergrenze."
         }
+      },
+      "cloud": {
+        "title": "Mahlkönig-Sync-Cloud (optional)",
+        "description": "Liest die in der App Mahlkönig Sync verwalteten Rezepte und ihre Plätze an der Mühle. Nur lesend: In der Cloud und an der Mühle wird nichts verändert. Braucht Internet; der lokale Abruf funktioniert auch ohne Cloud. E-Mail-Adresse leer lassen, um die Cloud abzuschalten. Passwort leer lassen, um das gespeicherte zu behalten.",
+        "data": {
+          "cloud_username": "E-Mail-Adresse (Konto Mahlkönig Sync)",
+          "cloud_password": "Passwort"
+        },
+        "data_description": {
+          "cloud_username": "Das Konto, mit dem du dich in der App Mahlkönig Sync anmeldest.",
+          "cloud_password": "Wird wie das Besitzer-Passwort der Mühle in Home Assistant gespeichert."
+        }
       }
     },
     "abort": {
       "no_recipes": "Noch keine Rezeptdaten – bitte den ersten Abruf abwarten."
+    },
+    "error": {
+      "cloud_invalid_auth": "Cloud-Anmeldung abgelehnt – E-Mail-Adresse und Passwort prüfen.",
+      "cloud_cannot_connect": "Die Mahlkönig-Cloud ist nicht erreichbar.",
+      "cloud_no_device": "In diesem Cloud-Konto wurde keine passende E64 gefunden.",
+      "cloud_password_missing": "Bitte das Passwort eingeben."
     }
   },
   "selector": {
@@ -253,6 +272,10 @@
           "segment_gone": "Dieses Rezept ist nicht mehr in den Daten der Mühle."
         }
       }
+    },
+    "cloud_auth_failed": {
+      "title": "{title}: Cloud-Anmeldung abgelehnt",
+      "description": "Die Mahlkönig-Sync-Cloud lehnt die gespeicherte Anmeldung ab (Passwort geändert?). Die lokalen Daten funktionieren weiter. Anmeldung unter Konfigurieren → Mahlkönig-Cloud neu eingeben."
     }
   },
   "entity": {
@@ -392,6 +415,9 @@
       },
       "last_shot_disc_distance": {
         "name": "Scheibenabstand letzter Shot"
+      },
+      "cloud_recipes": {
+        "name": "Cloud-Rezepte"
       }
     },
     "button": {

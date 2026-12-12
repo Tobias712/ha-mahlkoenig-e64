@@ -19,8 +19,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import slugify
 
+from .cloud import CloudSlot
+from .const import DOMAIN
 from .coordinator import E64ConfigEntry
-from .entity import E64Entity
+from .entity import E64CloudEntity, E64Entity
 from .parser import GrinderData, type_label
 
 PARALLEL_UPDATES = 0
@@ -377,6 +379,14 @@ async def async_setup_entry(
         if named or data.is_current(group):
             entities.append(E64RecipeGroupSensor(entry, group, named))
     entities.extend(E64RecipeTypeSensor(entry, rtype) for rtype in sorted(data.type_usage))
+    if entry.runtime_data.cloud is not None:
+        entities.append(E64CloudRecipesSensor(entry, entry.runtime_data.cloud))
+    else:
+        # Cloud switched off: drop its sensor instead of leaving it unavailable.
+        registry = er.async_get(hass)
+        unique_id = f"{entry.runtime_data.coordinator.device_identifier}_cloud_recipes"
+        if entity_id := registry.async_get_entity_id("sensor", DOMAIN, unique_id):
+            registry.async_remove(entity_id)
     _remove_stale_recipe_sensors(hass, entry, {e.unique_id for e in entities})
     async_add_entities(entities)
 
@@ -529,4 +539,57 @@ class E64RecipeTypeSensor(E64Entity, SensorEntity):
             "share_percent": round(100 * total / data.grinds_successful, 1)
             if data.grinds_successful
             else None,
+        }
+
+
+def _slot_attrs(slot: CloudSlot) -> dict[str, Any]:
+    recipe = slot.recipe
+    if recipe is None:
+        return {"slot": slot.slot, "name": None}
+    return {
+        "slot": slot.slot,
+        "name": recipe.name,
+        "bean": recipe.bean,
+        "type": recipe.recipe_type,
+        "mode": recipe.mode,
+        "dose_g": recipe.dose_g,
+        "grind_time_s": recipe.grind_time_s,
+        "coarseness": recipe.coarseness,
+        "yield_g": recipe.yield_g,
+        "brew_time_s": recipe.brew_time_s,
+        "brew_ratio": recipe.brew_ratio,
+    }
+
+
+class E64CloudRecipesSensor(E64CloudEntity, SensorEntity):
+    """Recipes on the grinder's slots according to the Mahlkönig Sync cloud.
+
+    State: number of slots holding a cloud recipe. The slot list with names and
+    targets is in the attributes. Read-only; nothing is written to the cloud.
+    """
+
+    _attr_translation_key = "cloud_recipes"
+    _attr_icon = "mdi:cloud-outline"
+
+    def __init__(self, entry: E64ConfigEntry, cloud: Any) -> None:
+        super().__init__(entry, cloud, "cloud_recipes")
+
+    @property
+    def native_value(self) -> int | None:
+        """Slots with a recipe."""
+        data = self.coordinator.data
+        if data is None:
+            return None
+        return sum(1 for s in data.slots if s.recipe is not None)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Slots and the number of recipes in the account."""
+        data = self.coordinator.data
+        if data is None:
+            return None
+        return {
+            "slots": [_slot_attrs(s) for s in data.slots],
+            "recipes_in_account": len(data.recipes),
+            "cloud_device_name": data.device_name,
         }

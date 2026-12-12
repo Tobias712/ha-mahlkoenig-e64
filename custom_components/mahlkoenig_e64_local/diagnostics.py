@@ -9,10 +9,33 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CERT_FINGERPRINT
+from .const import CONF_CERT_FINGERPRINT, CONF_CLOUD_PASSWORD, CONF_CLOUD_USERNAME
 from .coordinator import E64ConfigEntry
 
-TO_REDACT = {CONF_PASSWORD, CONF_HOST, CONF_CERT_FINGERPRINT, "serial", "mac"}
+TO_REDACT = {
+    CONF_PASSWORD,
+    CONF_HOST,
+    CONF_CERT_FINGERPRINT,
+    CONF_CLOUD_USERNAME,
+    CONF_CLOUD_PASSWORD,
+    "serial",
+    "mac",
+}
+
+
+def _cloud(entry: E64ConfigEntry) -> dict[str, Any] | None:
+    """Cloud status without account data: counts and the field names it returned."""
+    cloud = entry.runtime_data.cloud
+    if cloud is None:
+        return None
+    snapshot = cloud.data
+    return {
+        "last_update_success": cloud.last_update_success,
+        "slots": len(snapshot.slots) if snapshot else None,
+        "slots_with_recipe": sum(1 for s in snapshot.slots if s.recipe) if snapshot else None,
+        "recipes": len(snapshot.recipes) if snapshot else None,
+        "field_names": snapshot.raw_keys if snapshot else None,
+    }
 
 
 async def async_get_config_entry_diagnostics(
@@ -42,6 +65,7 @@ async def async_get_config_entry_diagnostics(
             else None,
             "last_update_success": coordinator.last_update_success,
         },
+        "cloud": _cloud(entry),
         "data": {
             "schema_version": data.schema_version,
             "grinds_total": data.grinds_total,

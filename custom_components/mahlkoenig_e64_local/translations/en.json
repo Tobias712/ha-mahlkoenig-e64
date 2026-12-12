@@ -126,7 +126,8 @@
         "menu_options": {
           "trigger": "Download trigger",
           "recipe_names": "Recipe names",
-          "shot_filter": "Statistics: shot filter"
+          "shot_filter": "Statistics: shot filter",
+          "cloud": "Mahlkönig cloud (optional, read-only)"
         }
       },
       "trigger": {
@@ -207,10 +208,28 @@
           "min_shot_time_s": "Shots that ran shorter are ignored.",
           "max_out_percent": "Shots with more beverage than this share of the recipe's target Out are ignored (scale left running, Americano). 0 = no upper limit."
         }
+      },
+      "cloud": {
+        "title": "Mahlkönig Sync cloud (optional)",
+        "description": "Reads the recipes managed in the Mahlkönig Sync app and their slots on the grinder. Read-only: nothing is changed in the cloud or on the grinder. Needs internet; the local download keeps working without the cloud. Leave the e-mail address empty to switch the cloud off. Leave the password empty to keep the stored one.",
+        "data": {
+          "cloud_username": "E-mail address (Mahlkönig Sync account)",
+          "cloud_password": "Password"
+        },
+        "data_description": {
+          "cloud_username": "The account you use in the Mahlkönig Sync app.",
+          "cloud_password": "Stored in Home Assistant like the grinder's owner password."
+        }
       }
     },
     "abort": {
       "no_recipes": "No recipe data yet – wait for the first download."
+    },
+    "error": {
+      "cloud_invalid_auth": "Cloud login rejected – check e-mail address and password.",
+      "cloud_cannot_connect": "The Mahlkönig cloud cannot be reached.",
+      "cloud_no_device": "No matching E64 grinder found in this cloud account.",
+      "cloud_password_missing": "Please enter the password."
     }
   },
   "selector": {
@@ -253,6 +272,10 @@
           "segment_gone": "This recipe is no longer in the grinder data."
         }
       }
+    },
+    "cloud_auth_failed": {
+      "title": "{title}: cloud login rejected",
+      "description": "The Mahlkönig Sync cloud rejected the stored login (password changed?). The local data keeps working. Enter the login again under Configure → Mahlkönig cloud."
     }
   },
   "entity": {
@@ -392,6 +415,9 @@
       },
       "last_shot_disc_distance": {
         "name": "Disc distance last shot"
+      },
+      "cloud_recipes": {
+        "name": "Cloud recipes"
       }
     },
     "button": {

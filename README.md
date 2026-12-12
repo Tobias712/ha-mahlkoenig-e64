@@ -12,6 +12,7 @@ Die Mühle bietet auf ihrer Service-Webseite (`https://<ip>/`) einen Datenbank-E
 - Warnungen der Mühle, gewähltes Rezept, Mahlgrad
 - Automatische Erkennung der Mühle im Netz
 - Abruf nur, wenn wirklich gemahlen wurde – erkannt über einen Zwischenstecker an der **Mühle** oder an der **Kaffeemaschine**, über einen Bewegungsmelder oder ein festes Intervall
+- Optional: Rezepte und Plätze aus der Mahlkönig-Sync-Cloud (nur lesend, siehe [Mahlkönig-Cloud](#mahlkönig-cloud-optional-nur-lesend))
 
 > Nicht von Mahlkönig / Hemro. Getestet mit Firmware V01.16 build #24 (Datenbankversion 31). Nutzung auf eigenes Risiko.
 
@@ -168,12 +169,27 @@ In einer **Statistik-Diagramm-Karte** lassen sich diese Statistiken auswählen (
 
 **Shot-Filter:** Die Sync Scale zeichnet auch abgebrochene Bezüge, Spülungen oder eine weiterlaufende Waage auf und markiert sie trotzdem als gültig. Damit Mittelwerte und Shot-Zahlen aussagekräftig bleiben, zählt ein Shot in der Statistik nur, wenn er mindestens **15 g Out** hat, mindestens **10 s** lief und höchstens **200 % des Rezept-Out** erreicht. Die Grenzen lassen sich unter *Konfigurieren → Statistik: Shot-Filter* ändern (0 % = keine Obergrenze); die Statistik wird danach neu berechnet. Im getesteten Setup fielen so 22 von 108 Shots heraus. Die Sensoren „Letzter Shot“ und „Shots heute/gesamt“ zeigen weiterhin jeden Shot.
 
+## Mahlkönig-Cloud (optional, nur lesend)
+
+Wer die Rezepte in der App **Mahlkönig Sync** verwaltet, kann zusätzlich die Cloud anbinden: *Konfigurieren → Mahlkönig-Cloud*, E-Mail-Adresse und Passwort des Sync-Kontos eingeben. Die Integration sucht die Mühle im Konto anhand der Seriennummer und liest dann alle 30 Minuten
+
+- die Rezepte im Konto und
+- welches Rezept auf welchem Platz der Mühle liegt.
+
+Der Sensor **Cloud-Rezepte** zeigt die Zahl der belegten Plätze; Namen, Bohne, Dosis, Out, Extraktionszeit und Mahlgrad je Platz stehen in den Attributen (`slots`).
+
+- **Nur lesend:** Der Cloud-Client kennt ausschließlich Lese-Endpunkte und verweigert alle anderen (`cloud.py`, `READ_PATHS`). An der Mühle und in der Cloud wird nichts verändert.
+- **Unabhängig vom lokalen Teil:** Ist die Cloud nicht erreichbar oder lehnt sie die Anmeldung ab, wird nur der Cloud-Sensor unavailable (bei abgelehnter Anmeldung mit Hinweis in den Reparaturen). Mahlungen, Shots und Statistik laufen lokal weiter.
+- **Inoffiziell:** Mahlkönig dokumentiert die Cloud-Schnittstelle nicht; sie kann sich jederzeit ändern. Endpunkte und Feldnamen stammen aus [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT). Der Diagnose-Export enthält die Feldnamen, die die Cloud tatsächlich liefert (keine Werte, keine Kontodaten) – hilfreich, falls etwas nicht passt.
+- **Abschalten:** E-Mail-Adresse leer lassen und speichern.
+
 ## Sicherheit
 
 - **Besitzer-Passwort setzen.** Die Datenbank der Mühle enthält u. a. das **WLAN-Passwort im Klartext**. Ohne Besitzer-Passwort kann jedes Gerät im Heimnetz sie herunterladen. Mahlen bleibt mit Passwort möglich; geschützt sind Einstellungen und Web-Oberfläche.
 - **Achtung, Admin-Recht:** Das Besitzer-Passwort erlaubt über die Web-Oberfläche auch WLAN-Änderungen und Firmware-Uploads. Home Assistant speichert es (wie alle Integrationen) in `.storage` und in Backups – Backups daher verschlüsselt lassen.
 - **Zertifikat-Pinning:** Das selbstsignierte Zertifikat der Mühle wird bei der Einrichtung gespeichert (SHA-256); danach werden nur Verbindungen mit genau diesem Zertifikat akzeptiert. Ändert es sich (z. B. nach Firmware-Update oder Werksreset), pausiert die Integration und meldet ein Problem in den Reparaturen. Mit *Neu konfigurieren* wird das neue Zertifikat übernommen. Ein Wechsel der IP-Adresse ändert daran nichts.
 - **Datensparsam:** Aus der Tabelle `settings` werden nur fest definierte, unkritische Werte gelesen. Die Datenbank wird nie auf die Festplatte geschrieben, nie geloggt und ist nicht im Diagnose-Export enthalten. Downloads sind auf 20 MB begrenzt.
+- **Cloud-Zugangsdaten** (optional) liegen wie das Besitzer-Passwort im Config-Entry von Home Assistant und gehen nur an `sync.mahlkoenig.com`.
 - **Firmware-Updates:** Ändert sich das Datenbankschema, meldet die Integration das in den Reparaturen (unbekannte Version = Warnung, fehlende Tabellen/Spalten = Fehler).
 
 ## Fehlersuche

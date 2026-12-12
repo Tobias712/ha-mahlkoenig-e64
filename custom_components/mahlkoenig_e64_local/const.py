@@ -85,3 +85,11 @@ ISSUE_CERT_CHANGED: Final = "certificate_changed"
 ISSUE_SCHEMA_UNKNOWN: Final = "schema_unknown"
 ISSUE_SCHEMA_INCOMPATIBLE: Final = "schema_incompatible"
 ISSUE_RECIPE_CHANGED: Final = "recipe_changed"
+
+# Optional Mahlkönig Sync cloud (read-only, see cloud.py). Credentials live in
+# the config entry data like the grinder's owner password.
+CONF_CLOUD_USERNAME: Final = "cloud_username"
+CONF_CLOUD_PASSWORD: Final = "cloud_password"  # noqa: S105 - config key, not a secret
+# Recipes change rarely; a slow poll keeps the load on the cloud low.
+CLOUD_SCAN_INTERVAL: Final = timedelta(minutes=30)
+ISSUE_CLOUD_AUTH: Final = "cloud_auth_failed"

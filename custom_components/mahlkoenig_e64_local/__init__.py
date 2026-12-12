@@ -12,11 +12,20 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, Platform, __version__ 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .api import E64AuthError, E64CertificateError, E64Client, E64Error
-from .const import CONF_CERT_FINGERPRINT, DOMAIN, ISSUE_CERT_CHANGED
+from .cloud import SyncCloudClient
+from .cloud_coordinator import E64CloudCoordinator
+from .const import (
+    CONF_CERT_FINGERPRINT,
+    CONF_CLOUD_PASSWORD,
+    CONF_CLOUD_USERNAME,
+    DOMAIN,
+    ISSUE_CERT_CHANGED,
+)
 from .coordinator import E64ConfigEntry, E64Coordinator, E64RuntimeData
 
 PLATFORMS: list[Platform] = [
@@ -98,6 +107,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> bool:
         raise
 
     entry.runtime_data = E64RuntimeData(session=session, client=client, coordinator=coordinator)
+    if entry.data.get(CONF_CLOUD_USERNAME) and entry.data.get(CONF_CLOUD_PASSWORD):
+        # Optional and read-only. A failing cloud never blocks the local setup.
+        cloud = E64CloudCoordinator(
+            hass,
+            entry,
+            SyncCloudClient(
+                async_get_clientsession(hass),
+                entry.data[CONF_CLOUD_USERNAME],
+                entry.data[CONF_CLOUD_PASSWORD],
+            ),
+            device_info.serial,
+        )
+        await cloud.async_refresh()
+        entry.runtime_data.cloud = cloud
     coordinator.async_setup_triggers()
     entry.async_on_unload(coordinator.async_stop_triggers)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

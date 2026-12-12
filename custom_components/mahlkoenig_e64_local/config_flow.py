@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFl
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir, selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
@@ -25,8 +26,11 @@ from .api import (
     normalize_serial,
     serial_from_hostname,
 )
+from .cloud import CloudAuthError, CloudDeviceNotFound, CloudError, SyncCloudClient
 from .const import (
     CONF_CERT_FINGERPRINT,
+    CONF_CLOUD_PASSWORD,
+    CONF_CLOUD_USERNAME,
     CONF_CONDITION_ENTITY,
     CONF_KNOWN_SEGMENTS,
     CONF_MAC,
@@ -52,6 +56,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     ISSUE_CERT_CHANGED,
+    ISSUE_CLOUD_AUTH,
     MAX_SAFETY_INTERVAL,
     MAX_SCAN_INTERVAL,
     MIN_SAFETY_INTERVAL,
@@ -519,7 +524,72 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to change."""
         return self.async_show_menu(
-            step_id="init", menu_options=["trigger", "recipe_names", "shot_filter"]
+            step_id="init", menu_options=["trigger", "recipe_names", "shot_filter", "cloud"]
+        )
+
+    async def async_step_cloud(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Optional, read-only access to the Mahlkönig Sync cloud.
+
+        An empty e-mail address switches the cloud off again. The password
+        field may stay empty to keep the stored password for the same account.
+        """
+        data = self.config_entry.data
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            username = (user_input.get(CONF_CLOUD_USERNAME) or "").strip()
+            password = user_input.get(CONF_CLOUD_PASSWORD) or ""
+            if username and not password and username == data.get(CONF_CLOUD_USERNAME):
+                password = data.get(CONF_CLOUD_PASSWORD) or ""
+            new_data = {
+                k: v for k, v in data.items() if k not in (CONF_CLOUD_USERNAME, CONF_CLOUD_PASSWORD)
+            }
+            if username and not password:
+                errors["base"] = "cloud_password_missing"
+            elif username:
+                runtime = getattr(self.config_entry, "runtime_data", None)
+                serial = runtime.coordinator.device_info.serial if runtime else None
+                client = SyncCloudClient(async_get_clientsession(self.hass), username, password)
+                try:
+                    await client.async_find_device(serial)
+                except CloudAuthError:
+                    errors["base"] = "cloud_invalid_auth"
+                except CloudDeviceNotFound:
+                    errors["base"] = "cloud_no_device"
+                except CloudError as err:
+                    _LOGGER.warning("Mahlkönig cloud not reachable: %s", err)
+                    errors["base"] = "cloud_cannot_connect"
+                else:
+                    new_data[CONF_CLOUD_USERNAME] = username
+                    new_data[CONF_CLOUD_PASSWORD] = password
+            if not errors:
+                self.hass.config_entries.async_update_entry(self.config_entry, data=new_data)
+                ir.async_delete_issue(
+                    self.hass, DOMAIN, f"{ISSUE_CLOUD_AUTH}_{self.config_entry.entry_id}"
+                )
+                # Options stay the same, so reload explicitly to apply the new data.
+                self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+                return self.async_create_entry(data=dict(self.config_entry.options))
+
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_CLOUD_USERNAME): selector.TextSelector(
+                    selector.TextSelectorConfig(
+                        type=selector.TextSelectorType.EMAIL, autocomplete="username"
+                    )
+                ),
+                vol.Optional(CONF_CLOUD_PASSWORD): selector.TextSelector(
+                    selector.TextSelectorConfig(
+                        type=selector.TextSelectorType.PASSWORD, autocomplete="current-password"
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="cloud",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {CONF_CLOUD_USERNAME: data.get(CONF_CLOUD_USERNAME, "")}
+            ),
+            errors=errors,
         )
 
     async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
