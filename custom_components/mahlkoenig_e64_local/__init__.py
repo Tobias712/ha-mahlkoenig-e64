@@ -7,16 +7,22 @@ import aiohttp
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
-from .api import E64AuthError, E64Client, E64Error
+from .api import E64AuthError, E64CertificateError, E64Client, E64Error
+from .const import CONF_CERT_FINGERPRINT, DOMAIN, ISSUE_CERT_CHANGED
 from .coordinator import E64ConfigEntry, E64Coordinator, E64RuntimeData
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
 
 
 def create_session(hass: HomeAssistant) -> aiohttp.ClientSession:
-    """Create a session that keeps cookies for an IP host (needed for PHPSESSID)."""
+    """Session that keeps cookies for an IP host (needed for PHPSESSID).
+
+    TLS verification is done per request via the pinned certificate
+    fingerprint (see api.E64Client).
+    """
     return async_create_clientsession(
         hass,
         verify_ssl=False,
@@ -28,26 +34,43 @@ def create_session(hass: HomeAssistant) -> aiohttp.ClientSession:
 async def async_setup_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> bool:
     """Set up the grinder from a config entry."""
     session = create_session(hass)
-    client = E64Client(session, entry.data[CONF_HOST], entry.data.get(CONF_PASSWORD))
+    client = E64Client(
+        session,
+        entry.data[CONF_HOST],
+        entry.data.get(CONF_PASSWORD),
+        entry.data.get(CONF_CERT_FINGERPRINT),
+    )
     try:
         device_info = await client.async_get_device_info()
     except E64AuthError as err:
         await session.close()
         raise ConfigEntryAuthFailed(str(err)) from err
+    except E64CertificateError as err:
+        await session.close()
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            f"{ISSUE_CERT_CHANGED}_{entry.entry_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=ISSUE_CERT_CHANGED,
+            translation_placeholders={"title": entry.title},
+        )
+        raise ConfigEntryNotReady("Grinder certificate changed") from err
     except E64Error as err:
         await session.close()
         raise ConfigEntryNotReady(str(err)) from err
 
-    coordinator = E64Coordinator(hass, entry, client)
+    coordinator = E64Coordinator(hass, entry, client, device_info)
     try:
         await coordinator.async_config_entry_first_refresh()
-    except Exception:
+    except BaseException:
         await session.close()
         raise
 
-    entry.runtime_data = E64RuntimeData(
-        session=session, client=client, coordinator=coordinator, device_info=device_info
-    )
+    entry.runtime_data = E64RuntimeData(session=session, client=client, coordinator=coordinator)
+    coordinator.async_setup_triggers()
+    entry.async_on_unload(coordinator.async_stop_triggers)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -58,3 +81,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> bool
     if unloaded:
         await entry.runtime_data.session.close()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> None:
+    """Clean up repair issues when the entry is removed."""
+    for issue in ("certificate_changed", "schema_unknown", "schema_incompatible"):
+        ir.async_delete_issue(hass, DOMAIN, f"{issue}_{entry.entry_id}")

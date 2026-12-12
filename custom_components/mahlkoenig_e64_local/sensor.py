@@ -126,7 +126,7 @@ SENSORS: tuple[E64SensorDescription, ...] = (
         key="last_shot_time",
         translation_key="last_shot_time",
         device_class=SensorDeviceClass.TIMESTAMP,
-        value_fn=_brew(lambda b: b.time),
+        value_fn=_brew(lambda b: b.grind_time),
     ),
     E64SensorDescription(
         key="last_shot_yield",
@@ -255,7 +255,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up sensors."""
-    async_add_entities(E64Sensor(entry, description) for description in SENSORS)
+    entities: list[SensorEntity] = [E64Sensor(entry, description) for description in SENSORS]
+    entities.append(E64LastDownloadSensor(entry))
+    async_add_entities(entities)
 
 
 class E64Sensor(E64Entity, SensorEntity):
@@ -276,3 +278,29 @@ class E64Sensor(E64Entity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return extra attributes."""
         return self.entity_description.attrs_fn(self.coordinator.data)
+
+
+class E64LastDownloadSensor(E64Entity, SensorEntity):
+    """When the database was last downloaded (helps to verify the triggers)."""
+
+    _attr_translation_key = "last_download"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, entry: E64ConfigEntry) -> None:
+        super().__init__(entry, "last_download")
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the time of the last successful download."""
+        return self.coordinator.last_download
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Polling details."""
+        nxt = self.coordinator.next_scheduled_download
+        return {
+            "trigger_mode": self.coordinator.trigger_mode,
+            "downloads_since_start": self.coordinator.download_count,
+            "next_scheduled_download": nxt.isoformat() if nxt else None,
+        }

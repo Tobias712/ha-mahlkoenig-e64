@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Mahlkönig E64 WS",
-        "description": "IP-Adresse der Mühle und – falls gesetzt – das Besitzer-Passwort eingeben.",
+        "description": "IP-Adresse der Mühle und – falls gesetzt – das Besitzer-Passwort eingeben. Beim ersten Kontakt wird das Zertifikat der Mühle gespeichert; danach wird nur noch genau dieses Zertifikat akzeptiert.",
         "data": {
           "host": "Host / IP-Adresse",
           "password": "Besitzer-Passwort"
@@ -19,35 +19,165 @@
         "data": {
           "password": "Besitzer-Passwort"
         }
+      },
+      "reconfigure": {
+        "title": "Neu konfigurieren",
+        "description": "Adresse oder Passwort ändern. Das aktuelle Zertifikat der Mühle wird dabei neu gespeichert – nur durchführen, wenn du dem Netz vertraust (z. B. nach einem Firmware-Update).",
+        "data": {
+          "host": "Host / IP-Adresse",
+          "password": "Besitzer-Passwort"
+        },
+        "data_description": {
+          "host": "Zum Beispiel 192.168.178.50. Eine feste IP im Router wird empfohlen.",
+          "password": "Leer lassen, wenn an der Mühle kein Besitzer-Passwort gesetzt ist."
+        }
+      },
+      "trigger": {
+        "title": "Wie sollen die Daten abgerufen werden?",
+        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie ihrer Datenbank. Ob diese Kopie im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker mit Strommessung (empfohlen):** Abruf nur, wenn die Mühle tatsächlich mahlt, plus zwei Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Bewegungsmelder (zweitbeste Wahl):** Abruf, wenn im Raum der Mühle Bewegung erkannt wird. Löst auch Abrufe ohne Mahlvorgang aus.\n- **Festes Intervall (nicht empfohlen):** Regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
+        "data": {
+          "trigger_mode": "Auslöser"
+        }
+      },
+      "power": {
+        "title": "Zwischenstecker mit Strommessung",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die Mühle hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der Schwellwert sollte dazwischen liegen.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab, falls ein Mahlvorgang verpasst wurde.",
+        "data": {
+          "power_entity": "Leistungssensor",
+          "power_threshold": "Schwellwert Mahlen",
+          "safety_interval": "Sicherheitsintervall"
+        },
+        "data_description": {
+          "power_threshold": "Leistung über diesem Wert gilt als Mahlvorgang.",
+          "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
+        }
+      },
+      "motion": {
+        "title": "Bewegungsmelder",
+        "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab.",
+        "data": {
+          "motion_entity": "Bewegungs-/Präsenzmelder",
+          "safety_interval": "Sicherheitsintervall"
+        },
+        "data_description": {
+          "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
+        }
+      },
+      "interval": {
+        "title": "Festes Intervall",
+        "description": "**Achtung:** Bei festem Intervall wird die Datenbank unabhängig von der Nutzung abgerufen – bei 15 Minuten rund 96 Mal pro Tag, bei 2 Minuten 720 Mal. Nur verwenden, wenn weder Zwischenstecker noch Bewegungsmelder zur Verfügung stehen.",
+        "data": {
+          "scan_interval": "Intervall"
+        }
       }
     },
     "error": {
       "cannot_connect": "Keine Verbindung zur Mühle.",
       "invalid_auth": "Anmeldung abgelehnt – Passwort prüfen.",
+      "certificate_changed": "Die Mühle zeigt ein anderes Zertifikat als bisher. Mit „Neu konfigurieren“ kann das neue übernommen werden.",
       "unknown": "Unerwarteter Fehler."
     },
     "abort": {
       "already_configured": "Diese Mühle ist bereits eingerichtet.",
-      "reauth_successful": "Erneute Anmeldung erfolgreich."
+      "reauth_successful": "Erneute Anmeldung erfolgreich.",
+      "reconfigure_successful": "Neu-Konfiguration erfolgreich.",
+      "wrong_device": "Das ist eine andere Mühle (Seriennummer stimmt nicht überein)."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Optionen",
+        "title": "Optionen"
+      },
+      "trigger": {
+        "title": "Wie sollen die Daten abgerufen werden?",
+        "description": "**Warum diese Auswahl wichtig ist:** Die Integration liest die Daten, indem sie die komplette Datenbank der Mühle herunterlädt. Die Mühle erzeugt dafür bei jedem Abruf eine vollständige Kopie ihrer Datenbank. Ob diese Kopie im internen Flash-Speicher entsteht, ist nicht bekannt – sehr häufige Abrufe könnten den Speicher der Mühle über die Jahre abnutzen.\n\nWähle deshalb, wodurch ein Abruf ausgelöst wird:\n- **Zwischenstecker mit Strommessung (empfohlen):** Abruf nur, wenn die Mühle tatsächlich mahlt, plus zwei Nachabrufe für die Shot-Daten der Sync Scale – etwa 3 Abrufe pro Mahlvorgang.\n- **Bewegungsmelder (zweitbeste Wahl):** Abruf, wenn im Raum der Mühle Bewegung erkannt wird. Löst auch Abrufe ohne Mahlvorgang aus.\n- **Festes Intervall (nicht empfohlen):** Regelmäßige Abrufe unabhängig von der Nutzung.\n\nUnabhängig von der Wahl wird nie häufiger als einmal pro Minute abgerufen.",
         "data": {
-          "scan_interval": "Abfrageintervall"
+          "trigger_mode": "Auslöser"
+        }
+      },
+      "power": {
+        "title": "Zwischenstecker mit Strommessung",
+        "description": "Wähle den Leistungssensor des Zwischensteckers, an dem die Mühle hängt.\n\nDer Zwischenstecker sollte Leistungsänderungen **innerhalb weniger Sekunden** melden, denn ein Mahlvorgang dauert oft nur 5–10 Sekunden. Im Standby braucht die Mühle nur wenige Watt, beim Mahlen mehrere hundert – der Schwellwert sollte dazwischen liegen.\n\nNach einem erkannten Mahlvorgang wird nach 30 Sekunden, 5 und 15 Minuten abgerufen. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab, falls ein Mahlvorgang verpasst wurde.",
+        "data": {
+          "power_entity": "Leistungssensor",
+          "power_threshold": "Schwellwert Mahlen",
+          "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
-          "scan_interval": "Wie oft die Datenbank von der Mühle geladen wird (Sekunden)."
+          "power_threshold": "Leistung über diesem Wert gilt als Mahlvorgang.",
+          "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
+        }
+      },
+      "motion": {
+        "title": "Bewegungsmelder",
+        "description": "Wähle einen Bewegungs- oder Präsenzmelder im Raum der Mühle.\n\nNach erkannter Bewegung wird nach 2, 7 und 20 Minuten abgerufen. Weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Das Sicherheitsintervall ruft zusätzlich in diesem Abstand ab.",
+        "data": {
+          "motion_entity": "Bewegungs-/Präsenzmelder",
+          "safety_interval": "Sicherheitsintervall"
+        },
+        "data_description": {
+          "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
+        }
+      },
+      "interval": {
+        "title": "Festes Intervall",
+        "description": "**Achtung:** Bei festem Intervall wird die Datenbank unabhängig von der Nutzung abgerufen – bei 15 Minuten rund 96 Mal pro Tag, bei 2 Minuten 720 Mal. Nur verwenden, wenn weder Zwischenstecker noch Bewegungsmelder zur Verfügung stehen.",
+        "data": {
+          "scan_interval": "Intervall"
         }
       }
+    }
+  },
+  "selector": {
+    "trigger_mode": {
+      "options": {
+        "power": "Zwischenstecker mit Strommessung (empfohlen)",
+        "motion": "Bewegungsmelder im Raum (zweitbeste Wahl)",
+        "interval": "Festes Intervall (nicht empfohlen)"
+      }
+    }
+  },
+  "issues": {
+    "certificate_changed": {
+      "title": "{title}: Zertifikat der Mühle hat sich geändert",
+      "description": "Die Mühle zeigt ein anderes TLS-Zertifikat als bei der Einrichtung. Die Abrufe sind pausiert. Nach einem Firmware-Update oder Werksreset ist das zu erwarten – dann die Integration öffnen und **Neu konfigurieren** wählen, um das neue Zertifikat zu übernehmen. Wurde an der Mühle nichts geändert, gibt sich möglicherweise jemand im Netzwerk als Mühle aus."
+    },
+    "schema_unknown": {
+      "title": "{title}: ungetestete Datenbankversion",
+      "description": "Die Mühle meldet Datenbankversion {version}, mit der diese Integration nicht getestet wurde (vermutlich nach einem Firmware-Update). Sie arbeitet weiter, Werte könnten aber falsch sein. Bitte im Repository melden."
+    },
+    "schema_incompatible": {
+      "title": "{title}: inkompatible Datenbank",
+      "description": "Die Datenbank der Mühle enthält nicht mehr alles, was diese Integration braucht – vermutlich nach einem Firmware-Update. Die Sensoren bleiben bis zu einem Update der Integration nicht verfügbar. Details: {details}"
     }
   },
   "entity": {
     "binary_sensor": {
       "problem": {
         "name": "Warnung"
+      }
+    },
+    "event": {
+      "grind": {
+        "name": "Mahlvorgang",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "grind": "Mahlvorgang"
+            }
+          }
+        }
+      },
+      "shot": {
+        "name": "Shot",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "shot": "Shot"
+            }
+          }
+        }
       }
     },
     "sensor": {
@@ -64,7 +194,7 @@
         "name": "Mahlscheibenabstand letzter Vorgang"
       },
       "last_shot_time": {
-        "name": "Letzter Shot"
+        "name": "Letzter Shot (Zeitpunkt des Mahlens)"
       },
       "last_shot_yield": {
         "name": "Ausbeute letzter Shot"
@@ -110,6 +240,9 @@
       },
       "active_alerts": {
         "name": "Aktive Warnungen"
+      },
+      "last_download": {
+        "name": "Letzter Datenbankabruf"
       }
     }
   }

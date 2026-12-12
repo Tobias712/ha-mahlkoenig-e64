@@ -8,22 +8,33 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import (
-    ConfigFlow,
-    ConfigFlowResult,
-    OptionsFlowWithReload,
-)
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import selector
+from homeassistant.helpers import issue_registry as ir, selector
 
-from .api import DeviceInfo, E64AuthError, E64Client, E64Error
+from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import (
+    CONF_CERT_FINGERPRINT,
+    CONF_MOTION_ENTITY,
+    CONF_POWER_ENTITY,
+    CONF_POWER_THRESHOLD,
+    CONF_SAFETY_INTERVAL,
     CONF_SCAN_INTERVAL,
+    CONF_TRIGGER_MODE,
+    DEFAULT_POWER_THRESHOLD,
+    DEFAULT_SAFETY_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    ISSUE_CERT_CHANGED,
+    MAX_SAFETY_INTERVAL,
     MAX_SCAN_INTERVAL,
+    MIN_SAFETY_INTERVAL,
     MIN_SCAN_INTERVAL,
+    TRIGGER_INTERVAL,
+    TRIGGER_MODES,
+    TRIGGER_MOTION,
+    TRIGGER_POWER,
 )
 from .coordinator import E64ConfigEntry
 
@@ -34,48 +45,229 @@ _PASSWORD_SELECTOR = selector.TextSelector(
 )
 
 
-async def _validate(hass: HomeAssistant, host: str, password: str | None) -> DeviceInfo:
-    # Imported here to avoid a circular import with __init__.
-    from . import create_session  # noqa: PLC0415
+async def _connect(
+    hass: HomeAssistant, host: str, password: str | None, fingerprint: str | None
+) -> tuple[DeviceInfo, str]:
+    """Pin the certificate (if not given), log in and read the device info."""
+    from . import create_session
 
     session = create_session(hass)
     try:
-        client = E64Client(session, host, password)
+        if fingerprint is None:
+            fingerprint = await E64Client(session, host, None).async_fetch_fingerprint()
+        client = E64Client(session, host, password, fingerprint)
         await client.login()
-        return await client.async_get_device_info()
+        return await client.async_get_device_info(), fingerprint
     finally:
         await session.close()
 
 
-class E64ConfigFlow(ConfigFlow, domain=DOMAIN):
+def _errors_for(err: Exception) -> dict[str, str]:
+    if isinstance(err, E64AuthError):
+        return {"base": "invalid_auth"}
+    if isinstance(err, E64CertificateError):
+        return {"base": "certificate_changed"}
+    if isinstance(err, E64Error):
+        return {"base": "cannot_connect"}
+    _LOGGER.exception("Unexpected error", exc_info=err)
+    return {"base": "unknown"}
+
+
+# --------------------------------------------------------------------------
+# Trigger option schemas, shared by the config and the options flow
+# --------------------------------------------------------------------------
+def _trigger_mode_schema(current: str) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_TRIGGER_MODE, default=current): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(TRIGGER_MODES),
+                    translation_key=CONF_TRIGGER_MODE,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+        }
+    )
+
+
+def _safety_field(current: Mapping[str, Any]) -> dict[Any, Any]:
+    return {
+        vol.Required(
+            CONF_SAFETY_INTERVAL,
+            default=current.get(CONF_SAFETY_INTERVAL, DEFAULT_SAFETY_INTERVAL),
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=MIN_SAFETY_INTERVAL,
+                max=MAX_SAFETY_INTERVAL,
+                step=1,
+                unit_of_measurement="h",
+                mode=selector.NumberSelectorMode.BOX,
+            )
+        )
+    }
+
+
+def _power_schema(current: Mapping[str, Any]) -> vol.Schema:
+    entity = current.get(CONF_POWER_ENTITY)
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_POWER_ENTITY, **({"default": entity} if entity else {})
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor", device_class="power")
+            ),
+            vol.Required(
+                CONF_POWER_THRESHOLD,
+                default=current.get(CONF_POWER_THRESHOLD, DEFAULT_POWER_THRESHOLD),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=5,
+                    max=2000,
+                    step=5,
+                    unit_of_measurement="W",
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            ),
+            **_safety_field(current),
+        }
+    )
+
+
+def _motion_schema(current: Mapping[str, Any]) -> vol.Schema:
+    entity = current.get(CONF_MOTION_ENTITY)
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_MOTION_ENTITY, **({"default": entity} if entity else {})
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(
+                    domain="binary_sensor",
+                    device_class=["motion", "occupancy", "presence"],
+                )
+            ),
+            **_safety_field(current),
+        }
+    )
+
+
+def _interval_schema(current: Mapping[str, Any]) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_SCAN_INTERVAL,
+                default=current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=MIN_SCAN_INTERVAL,
+                    max=MAX_SCAN_INTERVAL,
+                    step=60,
+                    unit_of_measurement="s",
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            )
+        }
+    )
+
+
+def _clean_options(mode: str, user_input: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep only the options that belong to the chosen mode, with proper types."""
+    options: dict[str, Any] = {CONF_TRIGGER_MODE: mode}
+    if mode == TRIGGER_POWER:
+        options[CONF_POWER_ENTITY] = user_input[CONF_POWER_ENTITY]
+        options[CONF_POWER_THRESHOLD] = float(user_input[CONF_POWER_THRESHOLD])
+        options[CONF_SAFETY_INTERVAL] = int(user_input[CONF_SAFETY_INTERVAL])
+    elif mode == TRIGGER_MOTION:
+        options[CONF_MOTION_ENTITY] = user_input[CONF_MOTION_ENTITY]
+        options[CONF_SAFETY_INTERVAL] = int(user_input[CONF_SAFETY_INTERVAL])
+    else:
+        options[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
+    return options
+
+
+class _TriggerSteps:
+    """Trigger steps shared by config and options flow.
+
+    Subclasses implement ``_finish_triggers`` and provide ``_current_options``.
+    """
+
+    _current_options: Mapping[str, Any]
+    _mode: str
+
+    async def async_step_trigger(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Explain the risk and let the user choose how downloads are triggered."""
+        if user_input is not None:
+            self._mode = user_input[CONF_TRIGGER_MODE]
+            return await getattr(self, f"async_step_{self._mode}")()
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="trigger",
+            data_schema=_trigger_mode_schema(
+                self._current_options.get(CONF_TRIGGER_MODE, TRIGGER_POWER)
+            ),
+        )
+
+    async def async_step_power(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Smart plug with power measurement."""
+        if user_input is not None:
+            return await self._finish_triggers(_clean_options(TRIGGER_POWER, user_input))
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="power", data_schema=_power_schema(self._current_options)
+        )
+
+    async def async_step_motion(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Motion sensor in the room."""
+        if user_input is not None:
+            return await self._finish_triggers(_clean_options(TRIGGER_MOTION, user_input))
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="motion", data_schema=_motion_schema(self._current_options)
+        )
+
+    async def async_step_interval(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Fixed interval (not recommended)."""
+        if user_input is not None:
+            return await self._finish_triggers(_clean_options(TRIGGER_INTERVAL, user_input))
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="interval", data_schema=_interval_schema(self._current_options)
+        )
+
+    async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
+        raise NotImplementedError
+
+
+class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
     """Handle a config flow."""
 
     VERSION = 1
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {}
+        self._title = ""
+        self._current_options: Mapping[str, Any] = {}
+        self._mode = TRIGGER_POWER
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for host and (optional) owner password."""
         errors: dict[str, str] = {}
         if user_input is not None:
             host = user_input[CONF_HOST].strip()
             password = user_input.get(CONF_PASSWORD) or None
             try:
-                info = await _validate(self.hass, host, password)
-            except E64AuthError:
-                errors["base"] = "invalid_auth"
-            except E64Error:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error")
-                errors["base"] = "unknown"
+                info, fingerprint = await _connect(self.hass, host, password, None)
+            except Exception as err:  # noqa: BLE001
+                errors = _errors_for(err)
             else:
                 await self.async_set_unique_id(info.serial or host)
-                self._abort_if_unique_id_configured(updates={CONF_HOST: host})
-                return self.async_create_entry(
-                    title=f"{info.model or 'E64'} {info.serial or host}".strip(),
-                    data={CONF_HOST: host, CONF_PASSWORD: password},
-                )
+                self._abort_if_unique_id_configured()
+                self._data = {
+                    CONF_HOST: host,
+                    CONF_PASSWORD: password,
+                    CONF_CERT_FINGERPRINT: fingerprint,
+                }
+                self._title = f"{info.model or 'E64'} {info.serial or host}".strip()
+                return await self.async_step_trigger()
 
         schema = vol.Schema(
             {
@@ -85,16 +277,17 @@ class E64ConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="user",
-            # Keep the host after an error, but never pre-fill the password.
+            # Keep the host after an error, never pre-fill the password.
             data_schema=self.add_suggested_values_to_schema(
                 schema, {CONF_HOST: user_input[CONF_HOST]} if user_input else None
             ),
             errors=errors,
         )
 
-    async def async_step_reauth(
-        self, entry_data: Mapping[str, Any]
-    ) -> ConfigFlowResult:
+    async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
+        return self.async_create_entry(title=self._title, data=self._data, options=options)
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         """Start re-authentication."""
         return await self.async_step_reauth_confirm()
 
@@ -107,14 +300,14 @@ class E64ConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             password = user_input.get(CONF_PASSWORD) or None
             try:
-                await _validate(self.hass, entry.data[CONF_HOST], password)
-            except E64AuthError:
-                errors["base"] = "invalid_auth"
-            except E64Error:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error")
-                errors["base"] = "unknown"
+                await _connect(
+                    self.hass,
+                    entry.data[CONF_HOST],
+                    password,
+                    entry.data.get(CONF_CERT_FINGERPRINT),
+                )
+            except Exception as err:  # noqa: BLE001
+                errors = _errors_for(err)
             else:
                 return self.async_update_reload_and_abort(
                     entry, data_updates={CONF_PASSWORD: password}
@@ -125,6 +318,45 @@ class E64ConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change host/password and pin the grinder's current certificate again."""
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            host = user_input[CONF_HOST].strip()
+            password = user_input.get(CONF_PASSWORD) or None
+            try:
+                info, fingerprint = await _connect(self.hass, host, password, None)
+            except Exception as err:  # noqa: BLE001
+                errors = _errors_for(err)
+            else:
+                await self.async_set_unique_id(info.serial or host)
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                ir.async_delete_issue(self.hass, DOMAIN, f"{ISSUE_CERT_CHANGED}_{entry.entry_id}")
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={
+                        CONF_HOST: host,
+                        CONF_PASSWORD: password,
+                        CONF_CERT_FINGERPRINT: fingerprint,
+                    },
+                )
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_HOST): str,
+                vol.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR,
+            }
+        )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {CONF_HOST: entry.data[CONF_HOST]}
+            ),
+            errors=errors,
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: E64ConfigEntry) -> E64OptionsFlow:
@@ -132,31 +364,18 @@ class E64ConfigFlow(ConfigFlow, domain=DOMAIN):
         return E64OptionsFlow()
 
 
-class E64OptionsFlow(OptionsFlowWithReload):
-    """Polling interval."""
+class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
+    """Change how downloads are triggered."""
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Manage the options."""
-        if user_input is not None:
-            return self.async_create_entry(
-                data={CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])}
-            )
-        current = self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_SCAN_INTERVAL, default=current): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=MIN_SCAN_INTERVAL,
-                            max=MAX_SCAN_INTERVAL,
-                            step=5,
-                            unit_of_measurement="s",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    )
-                }
-            ),
-        )
+    _mode = TRIGGER_POWER
+
+    @property
+    def _current_options(self) -> Mapping[str, Any]:  # type: ignore[override]
+        return self.config_entry.options
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Start with the trigger selection."""
+        return await self.async_step_trigger()
+
+    async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
+        return self.async_create_entry(data=options)

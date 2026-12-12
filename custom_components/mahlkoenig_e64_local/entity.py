@@ -16,12 +16,12 @@ class E64Entity(CoordinatorEntity[E64Coordinator]):
     _attr_has_entity_name = True
 
     def __init__(self, entry: E64ConfigEntry, key: str) -> None:
-        super().__init__(entry.runtime_data.coordinator)
-        info = entry.runtime_data.device_info
-        base_id = entry.unique_id or entry.entry_id
-        self._attr_unique_id = f"{base_id}_{key}"
+        coordinator = entry.runtime_data.coordinator
+        super().__init__(coordinator)
+        info = coordinator.device_info
+        self._attr_unique_id = f"{coordinator.device_identifier}_{key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, base_id)},
+            identifiers={(DOMAIN, coordinator.device_identifier)},
             manufacturer=MANUFACTURER,
             model=info.model or "E64",
             serial_number=info.serial,

@@ -1,24 +1,69 @@
-"""Data update coordinator for the Mahlkönig E64 WS (local) integration."""
+"""Data update coordinator for the Mahlkönig E64 WS (local) integration.
+
+Downloads are kept as rare as possible because every download makes the
+grinder export its complete database (see README). Depending on the options a
+download is triggered by
+
+* a power-measuring smart plug (grind detected -> follow-up downloads),
+* a motion sensor in the room (motion -> follow-up downloads), or
+* a fixed interval.
+
+In both trigger modes a slow safety interval catches anything that was missed,
+and downloads are never closer together than ``MIN_DOWNLOAD_SPACING``.
+"""
 
 from __future__ import annotations
 
-import logging
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
+import logging
 
 import aiohttp
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers.event import (
+    async_track_point_in_utc_time,
+    async_track_state_change_event,
+)
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import DeviceInfo, E64AuthError, E64Client, E64Error
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
-from .parser import DatabaseError, GrinderData, parse_database
+from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
+from .const import (
+    CONF_MOTION_ENTITY,
+    CONF_POWER_ENTITY,
+    CONF_POWER_THRESHOLD,
+    CONF_SAFETY_INTERVAL,
+    CONF_SCAN_INTERVAL,
+    CONF_TRIGGER_MODE,
+    DEFAULT_POWER_THRESHOLD,
+    DEFAULT_SAFETY_INTERVAL,
+    DEFAULT_SCAN_INTERVAL,
+    DEVICE_INFO_REFRESH,
+    DOMAIN,
+    ISSUE_CERT_CHANGED,
+    ISSUE_SCHEMA_INCOMPATIBLE,
+    ISSUE_SCHEMA_UNKNOWN,
+    KNOWN_SCHEMA_VERSIONS,
+    MIN_DOWNLOAD_SPACING,
+    MOTION_FOLLOW_UPS,
+    POWER_FOLLOW_UPS,
+    TRIGGER_INTERVAL,
+    TRIGGER_MOTION,
+    TRIGGER_POWER,
+)
+from .parser import DatabaseError, GrinderData, SchemaError, parse_database
 
 _LOGGER = logging.getLogger(__name__)
+
+# Ignore further motion for this long after a motion trigger was accepted;
+# the follow-up downloads already cover that period.
+MOTION_COOLDOWN = timedelta(minutes=10)
 
 
 @dataclass(slots=True)
@@ -28,40 +73,227 @@ class E64RuntimeData:
     session: aiohttp.ClientSession
     client: E64Client
     coordinator: E64Coordinator
-    device_info: DeviceInfo
 
 
 type E64ConfigEntry = ConfigEntry[E64RuntimeData]
 
 
 class E64Coordinator(DataUpdateCoordinator[GrinderData]):
-    """Download and parse the grinder database periodically."""
+    """Download and parse the grinder database when needed."""
 
     config_entry: E64ConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: E64ConfigEntry, client: E64Client) -> None:
-        interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: E64ConfigEntry,
+        client: E64Client,
+        device_info: DeviceInfo,
+    ) -> None:
+        options = entry.options
+        self.trigger_mode: str = options.get(CONF_TRIGGER_MODE, TRIGGER_INTERVAL)
+        if self.trigger_mode == TRIGGER_INTERVAL:
+            interval = timedelta(seconds=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+        else:
+            interval = timedelta(hours=options.get(CONF_SAFETY_INTERVAL, DEFAULT_SAFETY_INTERVAL))
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=timedelta(seconds=interval),
+            update_interval=interval,
         )
         self.client = client
+        self.device_info = device_info
+        self.device_info_updated = dt_util.utcnow()
+        self.last_download: datetime | None = None
+        self.download_count = 0
+        self._scheduled: dict[datetime, CALLBACK_TYPE] = {}
+        self._listeners: list[CALLBACK_TYPE] = []
+        self._last_motion_trigger: datetime | None = None
 
+    # ------------------------------------------------------------------ data
     async def _async_update_data(self) -> GrinderData:
+        now = dt_util.utcnow()
+        if (
+            self.data is not None
+            and self.last_download is not None
+            and now - self.last_download < MIN_DOWNLOAD_SPACING
+        ):
+            # Protect the grinder: keep the current data instead of downloading.
+            return self.data
+
         try:
             raw = await self.client.async_download_database()
         except E64AuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
+        except E64CertificateError as err:
+            self._create_issue(ISSUE_CERT_CHANGED, ir.IssueSeverity.ERROR)
+            raise UpdateFailed(
+                "The grinder presented a different TLS certificate; reconfigure the "
+                "integration if this is expected"
+            ) from err
         except E64Error as err:
             raise UpdateFailed(str(err)) from err
 
+        self.last_download = now
+        self.download_count += 1
+        self._delete_issue(ISSUE_CERT_CHANGED)
+
         since = dt_util.start_of_local_day()
         try:
-            return await self.hass.async_add_executor_job(parse_database, raw, since)
+            data = await self.hass.async_add_executor_job(parse_database, raw, since)
+        except SchemaError as err:
+            self._create_issue(
+                ISSUE_SCHEMA_INCOMPATIBLE, ir.IssueSeverity.ERROR, {"details": str(err)}
+            )
+            raise UpdateFailed(str(err)) from err
         except DatabaseError as err:
             # Most likely a copy taken while the grinder was writing; keep the
-            # previous values and try again on the next run.
+            # previous values and retry with the next download.
             raise UpdateFailed(f"Unusable database copy: {err}") from err
+        self._delete_issue(ISSUE_SCHEMA_INCOMPATIBLE)
+
+        if data.schema_version is not None and data.schema_version not in KNOWN_SCHEMA_VERSIONS:
+            self._create_issue(
+                ISSUE_SCHEMA_UNKNOWN,
+                ir.IssueSeverity.WARNING,
+                {"version": str(data.schema_version)},
+            )
+        else:
+            self._delete_issue(ISSUE_SCHEMA_UNKNOWN)
+
+        await self._async_maybe_refresh_device_info(now)
+        return data
+
+    async def _async_maybe_refresh_device_info(self, now: datetime) -> None:
+        """Keep the firmware version in the device registry up to date."""
+        if now - self.device_info_updated < DEVICE_INFO_REFRESH:
+            return
+        self.device_info_updated = now
+        try:
+            info = await self.client.async_get_device_info()
+        except E64Error as err:
+            _LOGGER.debug("Could not refresh device info: %s", err)
+            return
+        self.device_info = info
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device(identifiers={(DOMAIN, self.device_identifier)})
+        if device and info.firmware and device.sw_version != info.firmware:
+            registry.async_update_device(device.id, sw_version=info.firmware)
+
+    @property
+    def device_identifier(self) -> str:
+        """Identifier used for the device registry."""
+        return self.config_entry.unique_id or self.config_entry.entry_id
+
+    # -------------------------------------------------------------- triggers
+    @callback
+    def async_setup_triggers(self) -> None:
+        """Start listening to the configured trigger entity."""
+        options = self.config_entry.options
+        if self.trigger_mode == TRIGGER_POWER and (entity := options.get(CONF_POWER_ENTITY)):
+            threshold = float(options.get(CONF_POWER_THRESHOLD, DEFAULT_POWER_THRESHOLD))
+            self._listeners.append(
+                async_track_state_change_event(self.hass, [entity], self._power_listener(threshold))
+            )
+        elif self.trigger_mode == TRIGGER_MOTION and (entity := options.get(CONF_MOTION_ENTITY)):
+            self._listeners.append(
+                async_track_state_change_event(self.hass, [entity], self._handle_motion)
+            )
+
+    def _power_listener(self, threshold: float) -> Callable[[Event[EventStateChangedData]], None]:
+        @callback
+        def _handle(event: Event[EventStateChangedData]) -> None:
+            new = _as_float(event.data["new_state"])
+            old = _as_float(event.data["old_state"])
+            # Rising edge: the grinder motor started.
+            if new is not None and new >= threshold and (old is None or old < threshold):
+                _LOGGER.debug("Grind detected via power (%.0f W)", new)
+                self._schedule_downloads(POWER_FOLLOW_UPS)
+
+        return _handle
+
+    @callback
+    def _handle_motion(self, event: Event[EventStateChangedData]) -> None:
+        new_state = event.data["new_state"]
+        old_state = event.data["old_state"]
+        if new_state is None or new_state.state != STATE_ON:
+            return
+        if old_state is not None and old_state.state == STATE_ON:
+            return
+        now = dt_util.utcnow()
+        if self._last_motion_trigger and now - self._last_motion_trigger < MOTION_COOLDOWN:
+            return
+        self._last_motion_trigger = now
+        _LOGGER.debug("Motion detected, scheduling downloads")
+        self._schedule_downloads(MOTION_FOLLOW_UPS)
+
+    @callback
+    def _schedule_downloads(self, delays: Iterable[int]) -> None:
+        now = dt_util.utcnow()
+        for delay in delays:
+            when = now + timedelta(seconds=delay)
+            if any(abs(when - other) < MIN_DOWNLOAD_SPACING for other in self._scheduled):
+                continue
+            self._scheduled[when] = async_track_point_in_utc_time(
+                self.hass, self._async_scheduled_download, when
+            )
+
+    async def _async_scheduled_download(self, now: datetime) -> None:
+        for when in [w for w in self._scheduled if w <= now]:
+            self._scheduled.pop(when)
+        await self.async_refresh()
+
+    @property
+    def next_scheduled_download(self) -> datetime | None:
+        """Earliest pending triggered download."""
+        return min(self._scheduled, default=None)
+
+    @callback
+    def async_stop_triggers(self) -> None:
+        """Stop listeners and pending downloads."""
+        for unsub in self._listeners:
+            unsub()
+        self._listeners.clear()
+        for unsub in self._scheduled.values():
+            unsub()
+        self._scheduled.clear()
+
+    # ---------------------------------------------------------------- issues
+    def _issue_id(self, issue: str) -> str:
+        return f"{issue}_{self.config_entry.entry_id}"
+
+    def _create_issue(
+        self,
+        issue: str,
+        severity: ir.IssueSeverity,
+        placeholders: dict[str, str] | None = None,
+    ) -> None:
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._issue_id(issue),
+            is_fixable=False,
+            severity=severity,
+            translation_key=issue,
+            translation_placeholders={"title": self.config_entry.title, **(placeholders or {})},
+        )
+
+    def _delete_issue(self, issue: str) -> None:
+        ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(issue))
+
+
+def _as_float(state: object) -> float | None:
+    """Return a power state in W (kW sensors are converted)."""
+    value = getattr(state, "state", None)
+    if value in (None, STATE_UNKNOWN, STATE_UNAVAILABLE):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    attributes = getattr(state, "attributes", {}) or {}
+    if attributes.get("unit_of_measurement") == "kW":
+        number *= 1000
+    return number

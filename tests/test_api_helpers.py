@@ -1,0 +1,42 @@
+"""Tests for the pure helpers in api.py."""
+
+from __future__ import annotations
+
+import pytest
+
+from e64local.api import format_fingerprint, parse_device_info, parse_fingerprint
+
+SERVICE_PAGE = """<html><body><script>var label = 'S/N';</script>
+<div>E64 family</div>
+<div style="font-size:15px;">
+    S/N
+</div>
+<div style="font-size:25px;font-weight: bold;">
+    398E15 </div>
+<div>MODEL</div><div style="font-weight: bold;"> E64 WS </div>
+<div>FW VERSION</div><div>V01.16 build #24 from 06.08.2026 (custom)</div>
+</body></html>"""
+
+
+def test_parse_device_info() -> None:
+    info = parse_device_info(SERVICE_PAGE)
+    assert info.serial == "398E15"
+    assert info.model == "E64 WS"
+    assert info.firmware == "V01.16 build #24"
+
+
+def test_parse_device_info_missing_fields() -> None:
+    info = parse_device_info("<html><body>nothing here</body></html>")
+    assert (info.serial, info.model, info.firmware) == (None, None, None)
+
+
+def test_fingerprint_roundtrip() -> None:
+    digest = bytes(range(32))
+    text = format_fingerprint(digest)
+    assert text.startswith("00:01:02") and len(text) == 32 * 3 - 1
+    assert parse_fingerprint(text) == digest
+
+
+def test_fingerprint_wrong_length() -> None:
+    with pytest.raises(ValueError):
+        parse_fingerprint("AA:BB")

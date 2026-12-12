@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Mahlkönig E64 WS",
-        "description": "Enter the IP address of the grinder and, if set, the owner password.",
+        "description": "Enter the IP address of the grinder and, if set, the owner password. On first contact the grinder's certificate is stored; afterwards only this certificate is accepted.",
         "data": {
           "host": "Host / IP address",
           "password": "Owner password"
@@ -19,35 +19,165 @@
         "data": {
           "password": "Owner password"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure",
+        "description": "Change address or password. The grinder's current certificate will be stored again – only do this if you trust the network (e.g. after a firmware update).",
+        "data": {
+          "host": "Host / IP address",
+          "password": "Owner password"
+        },
+        "data_description": {
+          "host": "For example 192.168.178.50. A fixed IP in your router is recommended.",
+          "password": "Leave empty if no owner password is set on the grinder."
+        }
+      },
+      "trigger": {
+        "title": "How should data be fetched?",
+        "description": "**Why this choice matters:** The integration reads its data by downloading the grinder's complete database. For every download the grinder creates a full copy of its database. Whether that copy is written to the internal flash memory is unknown – very frequent downloads might wear out the grinder's storage over the years.\n\nChoose what triggers a download:\n- **Smart plug with power measurement (recommended):** download only when the grinder actually grinds, plus two follow-ups for the Sync Scale shot data – about 3 downloads per grind.\n- **Motion sensor (second best):** download when motion is detected in the grinder's room. Also triggers downloads without grinding.\n- **Fixed interval (not recommended):** regular downloads regardless of use.\n\nWhatever you choose, downloads never happen more than once per minute.",
+        "data": {
+          "trigger_mode": "Trigger"
+        }
+      },
+      "power": {
+        "title": "Smart plug with power measurement",
+        "description": "Select the power sensor of the smart plug the grinder is connected to.\n\nThe plug should report power changes **within a few seconds**, because a grind often takes only 5–10 seconds. In standby the grinder draws a few watts, while grinding several hundred – the threshold should be in between.\n\nAfter a detected grind, downloads happen after 30 seconds, 5 and 15 minutes. The safety interval additionally downloads at that interval in case a grind was missed.",
+        "data": {
+          "power_entity": "Power sensor",
+          "power_threshold": "Grinding threshold",
+          "safety_interval": "Safety interval"
+        },
+        "data_description": {
+          "power_threshold": "Power above this value counts as grinding.",
+          "safety_interval": "Additional download at this interval in case a trigger was missed."
+        }
+      },
+      "motion": {
+        "title": "Motion sensor",
+        "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. The safety interval additionally downloads at that interval.",
+        "data": {
+          "motion_entity": "Motion / presence sensor",
+          "safety_interval": "Safety interval"
+        },
+        "data_description": {
+          "safety_interval": "Additional download at this interval in case a trigger was missed."
+        }
+      },
+      "interval": {
+        "title": "Fixed interval",
+        "description": "**Caution:** with a fixed interval the database is downloaded regardless of use – about 96 times a day at 15 minutes, 720 times at 2 minutes. Only use this if neither a smart plug nor a motion sensor is available.",
+        "data": {
+          "scan_interval": "Interval"
+        }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to the grinder.",
       "invalid_auth": "Login rejected – check the password.",
+      "certificate_changed": "The grinder presents a different certificate than before. Use “Reconfigure” to accept the new one.",
       "unknown": "Unexpected error."
     },
     "abort": {
       "already_configured": "This grinder is already configured.",
-      "reauth_successful": "Re-authentication successful."
+      "reauth_successful": "Re-authentication successful.",
+      "reconfigure_successful": "Reconfiguration successful.",
+      "wrong_device": "This is a different grinder (serial number does not match)."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Options",
+        "title": "Options"
+      },
+      "trigger": {
+        "title": "How should data be fetched?",
+        "description": "**Why this choice matters:** The integration reads its data by downloading the grinder's complete database. For every download the grinder creates a full copy of its database. Whether that copy is written to the internal flash memory is unknown – very frequent downloads might wear out the grinder's storage over the years.\n\nChoose what triggers a download:\n- **Smart plug with power measurement (recommended):** download only when the grinder actually grinds, plus two follow-ups for the Sync Scale shot data – about 3 downloads per grind.\n- **Motion sensor (second best):** download when motion is detected in the grinder's room. Also triggers downloads without grinding.\n- **Fixed interval (not recommended):** regular downloads regardless of use.\n\nWhatever you choose, downloads never happen more than once per minute.",
         "data": {
-          "scan_interval": "Polling interval"
+          "trigger_mode": "Trigger"
+        }
+      },
+      "power": {
+        "title": "Smart plug with power measurement",
+        "description": "Select the power sensor of the smart plug the grinder is connected to.\n\nThe plug should report power changes **within a few seconds**, because a grind often takes only 5–10 seconds. In standby the grinder draws a few watts, while grinding several hundred – the threshold should be in between.\n\nAfter a detected grind, downloads happen after 30 seconds, 5 and 15 minutes. The safety interval additionally downloads at that interval in case a grind was missed.",
+        "data": {
+          "power_entity": "Power sensor",
+          "power_threshold": "Grinding threshold",
+          "safety_interval": "Safety interval"
         },
         "data_description": {
-          "scan_interval": "How often the database is downloaded from the grinder (seconds)."
+          "power_threshold": "Power above this value counts as grinding.",
+          "safety_interval": "Additional download at this interval in case a trigger was missed."
+        }
+      },
+      "motion": {
+        "title": "Motion sensor",
+        "description": "Select a motion or presence sensor in the grinder's room.\n\nAfter motion is detected, downloads happen after 2, 7 and 20 minutes. Further motion within 10 minutes does not cause additional downloads. The safety interval additionally downloads at that interval.",
+        "data": {
+          "motion_entity": "Motion / presence sensor",
+          "safety_interval": "Safety interval"
+        },
+        "data_description": {
+          "safety_interval": "Additional download at this interval in case a trigger was missed."
+        }
+      },
+      "interval": {
+        "title": "Fixed interval",
+        "description": "**Caution:** with a fixed interval the database is downloaded regardless of use – about 96 times a day at 15 minutes, 720 times at 2 minutes. Only use this if neither a smart plug nor a motion sensor is available.",
+        "data": {
+          "scan_interval": "Interval"
         }
       }
+    }
+  },
+  "selector": {
+    "trigger_mode": {
+      "options": {
+        "power": "Smart plug with power measurement (recommended)",
+        "motion": "Motion sensor in the room (second best)",
+        "interval": "Fixed interval (not recommended)"
+      }
+    }
+  },
+  "issues": {
+    "certificate_changed": {
+      "title": "{title}: grinder certificate changed",
+      "description": "The grinder now presents a different TLS certificate than when it was set up. Downloads are paused. This is expected after a firmware update or factory reset – then open the integration and choose **Reconfigure** to store the new certificate. If you did not change anything on the grinder, someone in your network may be impersonating it."
+    },
+    "schema_unknown": {
+      "title": "{title}: untested database version",
+      "description": "The grinder reports database version {version}, which this integration has not been tested with (probably after a firmware update). It keeps working, but values may be wrong. Please report it in the repository."
+    },
+    "schema_incompatible": {
+      "title": "{title}: incompatible database",
+      "description": "The grinder database no longer contains everything this integration needs, probably after a firmware update. Sensors stay unavailable until the integration is updated. Details: {details}"
     }
   },
   "entity": {
     "binary_sensor": {
       "problem": {
         "name": "Alert"
+      }
+    },
+    "event": {
+      "grind": {
+        "name": "Grind",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "grind": "Grind"
+            }
+          }
+        }
+      },
+      "shot": {
+        "name": "Shot",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "shot": "Shot"
+            }
+          }
+        }
       }
     },
     "sensor": {
@@ -64,7 +194,7 @@
         "name": "Last grind disc distance"
       },
       "last_shot_time": {
-        "name": "Last shot"
+        "name": "Last shot (grind time)"
       },
       "last_shot_yield": {
         "name": "Last shot yield"
@@ -110,6 +240,9 @@
       },
       "active_alerts": {
         "name": "Active alerts"
+      },
+      "last_download": {
+        "name": "Last database download"
       }
     }
   }

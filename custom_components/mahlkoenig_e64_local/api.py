@@ -1,30 +1,36 @@
 """Minimal async client for the web interface of a Mahlkönig E64 WS grinder.
 
 Flow (reverse engineered, firmware V01.16):
-1. ``GET  /login.php``                 -> sets PHPSESSID
-2. ``POST /login.php`` (password=...)  -> 302 to /index.php when correct
-   (without an owner password set on the grinder, step 1 already yields a
-   valid session)
-3. ``POST /rest_api/check_session``    -> ``session_valid``
-4. ``GET  /rest_api/download_database``-> SQLite file
+1. ``GET  /login.php``                  -> sets PHPSESSID
+2. ``POST /login.php`` (password=...)   -> 302 to /index.php when correct
+   (without an owner password on the grinder, step 1 already yields a session)
+3. ``POST /rest_api/check_session``     -> ``session_valid``
+4. ``GET  /rest_api/download_database`` -> SQLite file
 
-The grinder uses a self-signed certificate, so TLS verification is disabled
-for this host only (the caller provides an aiohttp session for that).
+The grinder uses a self-signed certificate. Instead of disabling TLS checks
+completely, the certificate is pinned on first use (SHA-256 fingerprint) and
+every later request is only accepted from exactly that certificate.
+
+This module has no Home Assistant dependency.
 """
 
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
+import hashlib
 import html
 import re
-from dataclasses import dataclass
+from typing import Any
 
 import aiohttp
 
+from .const import MAX_DOWNLOAD_BYTES
 from .parser import SQLITE_MAGIC
 
-_TIMEOUT = aiohttp.ClientTimeout(total=20)
+_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _SESSION_VALID = "session_valid"
+_PAGE_LIMIT = 1024 * 1024  # service page / API answers are a few KB
 
 
 class E64Error(Exception):
@@ -32,11 +38,15 @@ class E64Error(Exception):
 
 
 class E64ConnectionError(E64Error):
-    """Grinder not reachable."""
+    """Grinder not reachable or answered unexpectedly."""
 
 
 class E64AuthError(E64Error):
     """Login rejected."""
+
+
+class E64CertificateError(E64Error):
+    """The grinder presented a different certificate than the pinned one."""
 
 
 @dataclass(slots=True)
@@ -70,46 +80,98 @@ def parse_device_info(page: str) -> DeviceInfo:
     return DeviceInfo(serial=value_after("S/N"), model=value_after("MODEL"), firmware=firmware)
 
 
+def format_fingerprint(digest: bytes) -> str:
+    """Return a SHA-256 digest as colon separated hex (as browsers show it)."""
+    return ":".join(f"{b:02X}" for b in digest)
+
+
+def parse_fingerprint(value: str) -> bytes:
+    """Inverse of :func:`format_fingerprint`."""
+    digest = bytes.fromhex(value.replace(":", ""))
+    if len(digest) != 32:
+        raise ValueError("SHA-256 fingerprint must be 32 bytes")
+    return digest
+
+
 class E64Client:
     """Talk to one grinder."""
 
-    def __init__(self, session: aiohttp.ClientSession, host: str, password: str | None) -> None:
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        host: str,
+        password: str | None,
+        fingerprint: str | None = None,
+    ) -> None:
         self._session = session
         self._base = f"https://{host}"
         self._password = password or ""
+        self._ssl: aiohttp.Fingerprint | bool = (
+            aiohttp.Fingerprint(parse_fingerprint(fingerprint)) if fingerprint else False
+        )
         self._lock = asyncio.Lock()
         self._logged_in = False
 
-    async def _request(self, method: str, path: str, **kwargs) -> tuple[int, bytes, str]:
+    @property
+    def is_pinned(self) -> bool:
+        """True when requests are restricted to a pinned certificate."""
+        return isinstance(self._ssl, aiohttp.Fingerprint)
+
+    async def async_fetch_fingerprint(self) -> str:
+        """Connect once and return the SHA-256 fingerprint of the grinder's certificate."""
+        try:
+            async with self._session.get(
+                f"{self._base}/login.php", ssl=False, timeout=_TIMEOUT, allow_redirects=False
+            ) as resp:
+                transport = resp.connection.transport if resp.connection else None
+                ssl_object = transport.get_extra_info("ssl_object") if transport else None
+                der = ssl_object.getpeercert(binary_form=True) if ssl_object else None
+                await resp.read()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise E64ConnectionError(f"Could not connect: {err}") from err
+        if not der:
+            raise E64ConnectionError("Grinder did not present a certificate")
+        return format_fingerprint(hashlib.sha256(der).digest())
+
+    async def _request(
+        self, method: str, path: str, limit: int = _PAGE_LIMIT, **kwargs: Any
+    ) -> tuple[int, bytes]:
         try:
             async with self._session.request(
                 method,
                 f"{self._base}{path}",
-                ssl=False,
+                ssl=self._ssl,
                 timeout=_TIMEOUT,
                 allow_redirects=False,
                 **kwargs,
             ) as resp:
-                return resp.status, await resp.read(), resp.headers.get("Location", "")
+                if resp.content_length is not None and resp.content_length > limit:
+                    raise E64ConnectionError(f"{path}: answer too large ({resp.content_length} B)")
+                body = bytearray()
+                async for chunk in resp.content.iter_chunked(65536):
+                    body.extend(chunk)
+                    if len(body) > limit:
+                        raise E64ConnectionError(f"{path}: answer larger than {limit} B")
+                return resp.status, bytes(body)
+        except aiohttp.ServerFingerprintMismatch as err:
+            raise E64CertificateError("Grinder certificate changed") from err
         except (aiohttp.ClientError, TimeoutError) as err:
             raise E64ConnectionError(f"{method} {path} failed: {err}") from err
 
     async def _session_valid(self) -> bool:
-        _, body, _ = await self._request("POST", "/rest_api/check_session", json={})
+        _, body = await self._request("POST", "/rest_api/check_session", json={})
         return body.decode(errors="replace").strip() == _SESSION_VALID
 
     async def login(self) -> None:
         """Create a fresh authenticated session."""
         self._session.cookie_jar.clear()
         self._logged_in = False
-        status, _, _ = await self._request("GET", "/login.php")
+        status, _ = await self._request("GET", "/login.php")
         if status >= 400:
             raise E64ConnectionError(f"login page returned HTTP {status}")
         if self._password:
-            status, _, _ = await self._request(
-                "POST",
-                "/login.php",
-                data={"password": self._password, "login": ""},
+            status, _ = await self._request(
+                "POST", "/login.php", data={"password": self._password, "login": ""}
             )
             if status >= 500:
                 raise E64ConnectionError(f"login returned HTTP {status}")
@@ -120,15 +182,16 @@ class E64Client:
     async def async_get_device_info(self) -> DeviceInfo:
         """Read serial, model and firmware from the service page."""
         async with self._lock:
-            if not self._logged_in:
-                await self.login()
-            status, body, _ = await self._request("GET", "/index.php")
-            if status != 200:
-                await self.login()
-                status, body, _ = await self._request("GET", "/index.php")
-            if status != 200:
-                raise E64ConnectionError(f"service page returned HTTP {status}")
-            return parse_device_info(body.decode(errors="replace"))
+            for attempt in range(2):
+                if not self._logged_in:
+                    await self.login()
+                status, body = await self._request("GET", "/index.php")
+                if status == 200:
+                    return parse_device_info(body.decode(errors="replace"))
+                self._logged_in = False
+                if attempt == 1:
+                    raise E64ConnectionError(f"service page returned HTTP {status}")
+            raise E64ConnectionError("service page not available")  # pragma: no cover
 
     async def async_download_database(self) -> bytes:
         """Download the grinder database, logging in again when needed."""
@@ -136,13 +199,15 @@ class E64Client:
             for attempt in range(2):
                 if not self._logged_in:
                     await self.login()
-                status, body, _ = await self._request("GET", "/rest_api/download_database")
+                status, body = await self._request(
+                    "GET", "/rest_api/download_database", limit=MAX_DOWNLOAD_BYTES
+                )
                 if status == 200 and body.startswith(SQLITE_MAGIC):
                     return body
-                # Session expired (grinder answers 400 with JSON): log in again.
+                # Expired session: the grinder answers 400 with JSON. Log in again.
                 self._logged_in = False
                 if attempt == 1:
                     raise E64ConnectionError(
-                        f"database download failed (HTTP {status}, {len(body)} bytes)"
+                        f"database download failed (HTTP {status}, {len(body)} B)"
                     )
             raise E64ConnectionError("database download failed")  # pragma: no cover

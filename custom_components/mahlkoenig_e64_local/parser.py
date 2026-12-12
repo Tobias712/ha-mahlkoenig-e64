@@ -4,28 +4,75 @@ This module has no Home Assistant dependency so it can be tested on its own.
 
 Security note: the grinder database contains secrets (for example the Wi-Fi
 password in the ``settings`` table). Only the whitelisted settings below are
-ever read; nothing else from ``settings`` leaves this module.
+ever read, and the file is parsed in memory only.
 """
 
 from __future__ import annotations
 
-import json
-import sqlite3
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+import json
+import sqlite3
 
 SQLITE_MAGIC = b"SQLite format 3\x00"
 
 # Settings that are safe to expose. Never add keys that may hold secrets.
 _SAFE_SETTINGS = (
+    "Version",
     "Grinding.SelectedRecipeIndex",
     "Standby.ActivationTimeSec",
     "Gbs.State.EffectiveGrindSizePrediction",
 )
 
+# Tables and columns the integration relies on.
+REQUIRED_COLUMNS: dict[str, frozenset[str]] = {
+    "grind_log": frozenset(
+        {
+            "grind_id",
+            "grind_date_time",
+            "recipe_index",
+            "grind_ddd",
+            "grind_duration",
+            "grind_weight",
+            "grind_successfull",
+            "grind_trigger_id",
+            "recipe_gbs_enabled",
+        }
+    ),
+    "brew_events": frozenset(
+        {"brew_id", "brew_duration", "brew_mass", "brew_validity", "grind_id"}
+    ),
+    "recipe_entries": frozenset({"recipe_index", "recipe_data_id", "recipe_active"}),
+    "recipe_data": frozenset(
+        {
+            "recipe_data_id",
+            "recipe_mode_id",
+            "recipe_type_id",
+            "recipe_amount",
+            "recipe_coarseness",
+            "recipe_brew_time",
+            "recipe_brew_weight",
+        }
+    ),
+    "recipe_types": frozenset({"recipe_type_id", "recipe_type_name"}),
+    "recipe_modes": frozenset({"recipe_mode_id", "recipe_mode_name"}),
+    "grind_trigger_modes": frozenset({"grind_trigger_id", "grind_trigger_name"}),
+    "alert_log": frozenset(
+        {"alert_id", "alert_type_id", "alert_date_time", "alert_active", "alert_related_id"}
+    ),
+    "alert_types": frozenset({"alert_type_id", "alert_type_name"}),
+    "settings": frozenset({"key", "value"}),
+}
+
+RECENT_LIMIT = 25
+
 
 class DatabaseError(Exception):
-    """Raised when the downloaded file is not a usable grinder database."""
+    """The downloaded file is not a usable grinder database."""
+
+
+class SchemaError(DatabaseError):
+    """The database lacks tables or columns this integration needs."""
 
 
 @dataclass(slots=True)
@@ -46,10 +93,15 @@ class Grind:
 
 @dataclass(slots=True)
 class Brew:
-    """One shot reported by the Sync Scale, linked to its grind."""
+    """One shot reported by the Sync Scale, linked to its grind.
+
+    Shots carry no timestamp of their own; ``grind_time`` is the time of the
+    grind that belongs to the shot.
+    """
 
     brew_id: int
-    time: datetime | None
+    grind_id: int
+    grind_time: datetime | None
     yield_g: float
     duration_s: float
     dose_g: float | None
@@ -84,8 +136,9 @@ class Alert:
 class GrinderData:
     """Everything the integration exposes."""
 
-    last_grind: Grind | None = None
-    last_brew: Brew | None = None
+    schema_version: int | None = None
+    recent_grinds: list[Grind] = field(default_factory=list)  # oldest first
+    recent_brews: list[Brew] = field(default_factory=list)  # oldest first
     grinds_total: int = 0
     grinds_successful: int = 0
     grinds_since: int = 0
@@ -99,8 +152,18 @@ class GrinderData:
     predicted_grind_size_um: float | None = None
 
     @property
+    def last_grind(self) -> Grind | None:
+        """Most recent grind."""
+        return self.recent_grinds[-1] if self.recent_grinds else None
+
+    @property
+    def last_brew(self) -> Brew | None:
+        """Most recent shot."""
+        return self.recent_brews[-1] if self.recent_brews else None
+
+    @property
     def selected_recipe(self) -> Recipe | None:
-        """Return the recipe currently selected on the grinder."""
+        """Recipe currently selected on the grinder."""
         if self.selected_recipe_index is None:
             return None
         return self.recipes.get(self.selected_recipe_index)
@@ -141,27 +204,30 @@ def _ms_to_s(value: int | None) -> float | None:
 def parse_database(raw: bytes, since: datetime | None = None) -> GrinderData:
     """Parse a downloaded grinder database.
 
-    ``since`` (timezone aware) is used for the "today" counters.
+    ``since`` (timezone aware) is the start of the period for the "today"
+    counters.
     """
-    if not raw.startswith(SQLITE_MAGIC):
+    if len(raw) < 100 or not raw.startswith(SQLITE_MAGIC):
         raise DatabaseError("Downloaded file is not an SQLite database")
+
+    buf = bytearray(raw)
+    # The grinder uses WAL mode (header bytes 18/19 == 2), which an in-memory
+    # database cannot open. Switch the in-memory copy to rollback-journal mode.
+    if buf[18] == 2 and buf[19] == 2:
+        buf[18] = buf[19] = 1
 
     # Parsed purely in memory: the file holds secrets and should never be
     # written to the Home Assistant host's disk.
-    buf = bytearray(raw)
-    # The grinder uses WAL mode (header bytes 18/19 == 2), which an in-memory
-    # database cannot open. Switch the copy to rollback-journal mode.
-    if buf[18] == 2 and buf[19] == 2:
-        buf[18] = buf[19] = 1
     conn = sqlite3.connect(":memory:")
     try:
         conn.deserialize(bytes(buf))
         conn.execute("PRAGMA query_only = ON")
         conn.row_factory = sqlite3.Row
-        # Fails here if the copy was taken while the grinder was writing.
+        # Fails if the copy was taken while the grinder was writing.
         check = conn.execute("PRAGMA quick_check").fetchone()
         if check is None or check[0] != "ok":
             raise DatabaseError("Database integrity check failed")
+        check_schema(conn)
         return _read(conn, since)
     except sqlite3.DatabaseError as err:
         raise DatabaseError(str(err)) from err
@@ -169,27 +235,29 @@ def parse_database(raw: bytes, since: datetime | None = None) -> GrinderData:
         conn.close()
 
 
+def check_schema(conn: sqlite3.Connection) -> None:
+    """Raise SchemaError if required tables or columns are missing."""
+    missing: list[str] = []
+    for table, columns in REQUIRED_COLUMNS.items():
+        present = {row[1] for row in conn.execute(f'PRAGMA table_info("{table}")')}
+        if not present:
+            missing.append(table)
+            continue
+        missing.extend(f"{table}.{col}" for col in sorted(columns - present))
+    if missing:
+        raise SchemaError("Missing in grinder database: " + ", ".join(missing))
+
+
+def _lookup(conn: sqlite3.Connection, sql: str) -> dict[int, str]:
+    return {row[0]: row[1] for row in conn.execute(sql)}
+
+
 def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     data = GrinderData()
 
-    recipe_types = {
-        row[0]: row[1]
-        for row in conn.execute(
-            "SELECT recipe_type_id, recipe_type_name FROM recipe_types"
-        )
-    }
-    recipe_modes = {
-        row[0]: row[1]
-        for row in conn.execute(
-            "SELECT recipe_mode_id, recipe_mode_name FROM recipe_modes"
-        )
-    }
-    triggers = {
-        row[0]: row[1]
-        for row in conn.execute(
-            "SELECT grind_trigger_id, grind_trigger_name FROM grind_trigger_modes"
-        )
-    }
+    recipe_types = _lookup(conn, "SELECT recipe_type_id, recipe_type_name FROM recipe_types")
+    recipe_modes = _lookup(conn, "SELECT recipe_mode_id, recipe_mode_name FROM recipe_modes")
+    triggers = _lookup(conn, "SELECT grind_trigger_id, grind_trigger_name FROM grind_trigger_modes")
 
     # Recipes
     for row in conn.execute(
@@ -212,31 +280,31 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
             brew_weight_g=_mg_to_g(row["recipe_brew_weight"]),
         )
 
-    # Grinds
-    def make_grind(row: sqlite3.Row) -> Grind:
+    # Recent grinds
+    rows = conn.execute(
+        """
+        SELECT grind_id, grind_date_time, recipe_index, grind_ddd, grind_duration,
+               grind_weight, grind_successfull, grind_trigger_id, recipe_gbs_enabled
+        FROM grind_log ORDER BY grind_id DESC LIMIT ?
+        """,
+        (RECENT_LIMIT,),
+    ).fetchall()
+    for row in reversed(rows):
         recipe = data.recipes.get(row["recipe_index"])
-        return Grind(
-            grind_id=row["grind_id"],
-            time=_parse_time(row["grind_date_time"]),
-            recipe_index=row["recipe_index"],
-            recipe_type=recipe.recipe_type if recipe else None,
-            weight_g=_mg_to_g(row["grind_weight"]) or 0.0,
-            duration_s=_ms_to_s(row["grind_duration"]) or 0.0,
-            disc_distance_um=round(row["grind_ddd"] / 10, 1),
-            successful=bool(row["grind_successfull"]),
-            trigger=triggers.get(row["grind_trigger_id"]),
-            gbs_enabled=bool(row["recipe_gbs_enabled"]),
+        data.recent_grinds.append(
+            Grind(
+                grind_id=row["grind_id"],
+                time=_parse_time(row["grind_date_time"]),
+                recipe_index=row["recipe_index"],
+                recipe_type=recipe.recipe_type if recipe else None,
+                weight_g=_mg_to_g(row["grind_weight"]) or 0.0,
+                duration_s=_ms_to_s(row["grind_duration"]) or 0.0,
+                disc_distance_um=round((row["grind_ddd"] or 0) / 10, 1),
+                successful=bool(row["grind_successfull"]),
+                trigger=triggers.get(row["grind_trigger_id"]),
+                gbs_enabled=bool(row["recipe_gbs_enabled"]),
+            )
         )
-
-    grind_columns = (
-        "grind_id, grind_date_time, recipe_index, grind_ddd, grind_duration, "
-        "grind_weight, grind_successfull, grind_trigger_id, recipe_gbs_enabled"
-    )
-    row = conn.execute(
-        f"SELECT {grind_columns} FROM grind_log ORDER BY grind_id DESC LIMIT 1"  # noqa: S608
-    ).fetchone()
-    if row is not None:
-        data.last_grind = make_grind(row)
 
     totals = conn.execute(
         "SELECT COUNT(*), COALESCE(SUM(grind_successfull), 0), "
@@ -246,26 +314,30 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     data.grinds_successful = totals[1]
     data.total_ground_kg = round(totals[2] / 1_000_000, 3)
 
-    # Brews (no own timestamp: use the linked grind's time)
-    row = conn.execute(
+    # Recent shots
+    rows = conn.execute(
         """
-        SELECT b.brew_id, b.brew_duration, b.brew_mass, b.brew_validity,
+        SELECT b.brew_id, b.grind_id, b.brew_duration, b.brew_mass, b.brew_validity,
                g.grind_date_time, g.grind_weight
         FROM brew_events b LEFT JOIN grind_log g ON g.grind_id = b.grind_id
-        ORDER BY b.brew_id DESC LIMIT 1
-        """
-    ).fetchone()
-    if row is not None:
+        ORDER BY b.brew_id DESC LIMIT ?
+        """,
+        (RECENT_LIMIT,),
+    ).fetchall()
+    for row in reversed(rows):
         yield_g = _mg_to_g(row["brew_mass"]) or 0.0
         dose_g = _mg_to_g(row["grind_weight"]) or None
-        data.last_brew = Brew(
-            brew_id=row["brew_id"],
-            time=_parse_time(row["grind_date_time"]),
-            yield_g=yield_g,
-            duration_s=_ms_to_s(row["brew_duration"]) or 0.0,
-            dose_g=dose_g,
-            ratio=round(yield_g / dose_g, 2) if dose_g else None,
-            valid=bool(row["brew_validity"]),
+        data.recent_brews.append(
+            Brew(
+                brew_id=row["brew_id"],
+                grind_id=row["grind_id"],
+                grind_time=_parse_time(row["grind_date_time"]),
+                yield_g=yield_g,
+                duration_s=_ms_to_s(row["brew_duration"]) or 0.0,
+                dose_g=dose_g,
+                ratio=round(yield_g / dose_g, 2) if dose_g else None,
+                valid=bool(row["brew_validity"]),
+            )
         )
     data.brews_total = conn.execute("SELECT COUNT(*) FROM brew_events").fetchone()[0]
 
@@ -284,16 +356,14 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
                 if has_brew:
                     data.brews_since += 1
 
-    # Active alerts: an alert row with alert_active = 1 is cleared by a later
-    # row whose alert_related_id points to it.
+    # Active alerts: a row with alert_active = 1 is cleared by a later row whose
+    # alert_related_id points to it.
     for row in conn.execute(
         """
         SELECT a.alert_id, t.alert_type_name, a.alert_date_time
         FROM alert_log a JOIN alert_types t USING (alert_type_id)
         WHERE a.alert_active = 1
-          AND NOT EXISTS (
-              SELECT 1 FROM alert_log c WHERE c.alert_related_id = a.alert_id
-          )
+          AND NOT EXISTS (SELECT 1 FROM alert_log c WHERE c.alert_related_id = a.alert_id)
         ORDER BY a.alert_id
         """
     ):
@@ -310,10 +380,12 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     settings = {
         key: _to_text(value)
         for key, value in conn.execute(
-            f"SELECT key, value FROM settings WHERE key IN ({placeholders})",  # noqa: S608
+            f"SELECT key, value FROM settings WHERE key IN ({placeholders})",
             _SAFE_SETTINGS,
         )
     }
+    if (value := settings.get("Version")) and value.isdigit():
+        data.schema_version = int(value)
     if (value := settings.get("Grinding.SelectedRecipeIndex")) and value.isdigit():
         data.selected_recipe_index = int(value)
     if (value := settings.get("Standby.ActivationTimeSec")) and value.isdigit():
