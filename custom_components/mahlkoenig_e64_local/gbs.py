@@ -13,15 +13,17 @@ from browsers are refused.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable
 import contextlib
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 import ipaddress
 import json
 import logging
 import socket
 import time
 from typing import TYPE_CHECKING, Any
+import urllib.parse
 
 from aiohttp import web
 
@@ -32,12 +34,14 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 
 from .const import DOMAIN, ISSUE_GBS_PORT
 from .shot_detector import DetectedShot, ShotDetector
-from .xenia import MAX_BODY_BYTES, ReportedShot, XeniaMachine
+from .xenia import MAX_BODY_BYTES, PATH_MACHINE, PATH_MAKO, ReportedShot, XeniaMachine
 
 if TYPE_CHECKING:
     from .coordinator import E64ConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
+
+POLL_PATHS = frozenset({PATH_MACHINE, PATH_MAKO})
 
 CHECK_INTERVAL = timedelta(seconds=1)
 STATUS_INTERVAL = timedelta(seconds=15)
@@ -88,6 +92,8 @@ class E64GrindBySync:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._check_unsub: CALLBACK_TYPE | None = None
         self._listeners: list[Callable[[], None]] = []
+        # Requests other than the regular polls (brewratio, knob, unknown paths).
+        self.recent_requests: deque[dict[str, str]] = deque(maxlen=10)
         self._allowed: set[str] = set()
 
     # -- listeners for entities ----------------------------------------------
@@ -189,12 +195,30 @@ class E64GrindBySync:
         except web.HTTPRequestEntityTooLarge:
             return web.Response(status=413)
         body: dict[str, Any] | None = None
-        if raw:
+        text = raw.decode("utf-8", errors="replace") if raw else ""
+        if text:
             try:
-                parsed = json.loads(raw.decode("utf-8", errors="replace"))
+                parsed: Any = json.loads(text)
             except json.JSONDecodeError:
-                parsed = None
+                # Not JSON: maybe form-encoded (a=1&b=2).
+                parsed = {k: v[-1] for k, v in urllib.parse.parse_qs(text).items()} or None
             body = parsed if isinstance(parsed, dict) else None
+        if not (request.method == "GET" and request.path.rstrip("/") in POLL_PATHS):
+            # Everything but the 2-s polls is rare and worth seeing.
+            self.recent_requests.appendleft(
+                {
+                    "time": datetime.now(UTC).isoformat(timespec="seconds"),
+                    "method": request.method,
+                    "path": request.path,
+                    "body": "".join(ch for ch in text[:300] if ch.isprintable()),
+                }
+            )
+            _LOGGER.info(
+                "Grind-by-Sync: %s %s from grinder, body %r",
+                request.method,
+                request.path,
+                text[:300],
+            )
         was_connected = self.machine.connected
         phase_before = self.machine.phase
         answer = self.machine.handle(request.method, request.path, body)

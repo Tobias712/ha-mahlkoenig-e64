@@ -35,6 +35,7 @@ def _gbs(entry: E64ConfigEntry) -> dict[str, Any] | None:
         "grinder_connected": gbs.machine.connected,
         "phase": gbs.machine.phase,
         "target_weight_g": gbs.machine.target_weight_g,
+        "other_requests": list(gbs.recent_requests),
         "last_shot": asdict(shot) if shot else None,
         "last_detected": asdict(gbs.last_detected) if gbs.last_detected else None,
     }
