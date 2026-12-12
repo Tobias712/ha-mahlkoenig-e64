@@ -52,7 +52,7 @@
         "data_description": {
           "power_threshold": "Leistung ab diesem Wert gilt als Last.",
           "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
-          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
+          "condition_entity": "Optional. Nur reagieren, solange diese Entität an ist oder in den letzten 5 Minuten an war. Geeignet: ein Anwesenheits- oder Bewegungsmelder in der Küche, das Küchenlicht oder der Schalter der Kaffeemaschine. Leer lassen, um immer zu reagieren.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
@@ -65,7 +65,7 @@
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
-          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. der Schalter des Zwischensteckers der Kaffeemaschine.",
+          "condition_entity": "Optional. Nur reagieren, solange diese Entität an ist oder in den letzten 5 Minuten an war. Geeignet: der Schalter der Kaffeemaschine (nur wenn die Maschine an ist) oder das Küchenlicht. Leer lassen, um auf jede Bewegung zu reagieren.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
@@ -89,7 +89,7 @@
         "data_description": {
           "power_threshold": "Leistung ab diesem Wert gilt als Last.",
           "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
-          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
+          "condition_entity": "Optional. Nur reagieren, solange diese Entität an ist oder in den letzten 5 Minuten an war. Geeignet: ein Anwesenheits- oder Bewegungsmelder in der Küche, das Küchenlicht oder der Schalter der Kaffeemaschine. Leer lassen, um immer zu reagieren.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
@@ -148,7 +148,7 @@
         "data_description": {
           "power_threshold": "Leistung ab diesem Wert gilt als Last.",
           "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
-          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
+          "condition_entity": "Optional. Nur reagieren, solange diese Entität an ist oder in den letzten 5 Minuten an war. Geeignet: ein Anwesenheits- oder Bewegungsmelder in der Küche, das Küchenlicht oder der Schalter der Kaffeemaschine. Leer lassen, um immer zu reagieren.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
@@ -161,7 +161,7 @@
           "safety_interval": "Sicherheitsintervall"
         },
         "data_description": {
-          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. der Schalter des Zwischensteckers der Kaffeemaschine.",
+          "condition_entity": "Optional. Nur reagieren, solange diese Entität an ist oder in den letzten 5 Minuten an war. Geeignet: der Schalter der Kaffeemaschine (nur wenn die Maschine an ist) oder das Küchenlicht. Leer lassen, um auf jede Bewegung zu reagieren.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       },
@@ -189,7 +189,7 @@
         "data_description": {
           "power_threshold": "Leistung ab diesem Wert gilt als Last.",
           "min_duration": "Wie lange die Leistung ohne Unterbrechung über dem Schwellwert bleiben muss. 0 = sofort reagieren.",
-          "condition_entity": "Nur reagieren, solange diese Entität an ist (oder in den letzten 5 Minuten an war), z. B. ein Anwesenheitssensor.",
+          "condition_entity": "Optional. Nur reagieren, solange diese Entität an ist oder in den letzten 5 Minuten an war. Geeignet: ein Anwesenheits- oder Bewegungsmelder in der Küche, das Küchenlicht oder der Schalter der Kaffeemaschine. Leer lassen, um immer zu reagieren.",
           "safety_interval": "Zusätzlicher Abruf in diesem Abstand, falls ein Auslöser verpasst wurde."
         }
       }

@@ -46,7 +46,7 @@ Für alle Auslöser gilt:
 
 | Feld | Bedeutung |
 |---|---|
-| **Bedingung** (optional) | Die Integration reagiert nur, solange diese Entität an ist oder in den letzten 5 Minuten an war – z. B. ein Präsenzmelder in der Küche oder der Schalter der Kaffeemaschine. Spart Abrufe, wenn der Auslöser auch ohne Kaffee anspringt. |
+| **Bedingung** (optional) | Die Integration reagiert nur, solange diese Entität an ist oder in den letzten 5 Minuten an war. Möglich sind Binärsensoren, Lichter, Schalter und Eingabe-Booleans – z. B. ein Anwesenheits- oder Bewegungsmelder in der Küche, das Küchenlicht oder der Schalter der Kaffeemaschine. Spart Abrufe, wenn der Auslöser auch ohne Kaffee anspringt. |
 | **Sicherheitsintervall** | Zusätzlicher Abruf in diesem Abstand (Standard 6 h, 1–48 h), falls ein Auslöser verpasst wurde. |
 
 ### Zwischenstecker an der Mühle (empfohlen)

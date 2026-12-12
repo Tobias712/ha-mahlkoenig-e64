@@ -52,7 +52,7 @@
         "data_description": {
           "power_threshold": "Power at or above this value counts as load.",
           "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
-          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
+          "condition_entity": "Optional. Only react while this entity is on or was on in the last 5 minutes. Suitable: a presence or motion sensor in the kitchen, the kitchen light, or the espresso machine's switch. Leave empty to react always.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
@@ -65,7 +65,7 @@
           "safety_interval": "Safety interval"
         },
         "data_description": {
-          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. the espresso machine's plug switch.",
+          "condition_entity": "Optional. Only react while this entity is on or was on in the last 5 minutes. Suitable: the espresso machine's switch (only when the machine is on) or the kitchen light. Leave empty to react to every motion.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
@@ -89,7 +89,7 @@
         "data_description": {
           "power_threshold": "Power at or above this value counts as load.",
           "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
-          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
+          "condition_entity": "Optional. Only react while this entity is on or was on in the last 5 minutes. Suitable: a presence or motion sensor in the kitchen, the kitchen light, or the espresso machine's switch. Leave empty to react always.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
@@ -148,7 +148,7 @@
         "data_description": {
           "power_threshold": "Power at or above this value counts as load.",
           "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
-          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
+          "condition_entity": "Optional. Only react while this entity is on or was on in the last 5 minutes. Suitable: a presence or motion sensor in the kitchen, the kitchen light, or the espresso machine's switch. Leave empty to react always.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
@@ -161,7 +161,7 @@
           "safety_interval": "Safety interval"
         },
         "data_description": {
-          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. the espresso machine's plug switch.",
+          "condition_entity": "Optional. Only react while this entity is on or was on in the last 5 minutes. Suitable: the espresso machine's switch (only when the machine is on) or the kitchen light. Leave empty to react to every motion.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       },
@@ -189,7 +189,7 @@
         "data_description": {
           "power_threshold": "Power at or above this value counts as load.",
           "min_duration": "How long the power must stay above the threshold without interruption. 0 = react immediately.",
-          "condition_entity": "Only react while this entity is on (or was on in the last 5 minutes), e.g. a presence sensor.",
+          "condition_entity": "Optional. Only react while this entity is on or was on in the last 5 minutes. Suitable: a presence or motion sensor in the kitchen, the kitchen light, or the espresso machine's switch. Leave empty to react always.",
           "safety_interval": "Additional download at this interval in case a trigger was missed."
         }
       }

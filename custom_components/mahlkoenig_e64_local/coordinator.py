@@ -122,7 +122,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         self.last_download: datetime | None = None
         self.download_count = 0
         self._scheduled: dict[datetime, CALLBACK_TYPE] = {}
-        self._listeners: list[CALLBACK_TYPE] = []
+        self._trigger_unsubs: list[CALLBACK_TYPE] = []
         self._last_motion_trigger: datetime | None = None
         self._condition_entity: str | None = None
         # Segments that appeared with the latest refresh (read by the event entity)
@@ -229,13 +229,13 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
                     )
                 ),
             )
-            self._listeners.append(
+            self._trigger_unsubs.append(
                 async_track_state_change_event(
                     self.hass, [entity], self._power_listener(entity, detector)
                 )
             )
         elif self.trigger_mode == TRIGGER_MOTION and (entity := options.get(CONF_MOTION_ENTITY)):
-            self._listeners.append(
+            self._trigger_unsubs.append(
                 async_track_state_change_event(self.hass, [entity], self._handle_motion)
             )
 
@@ -291,7 +291,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
             if cancel_check:
                 cancel_check()
 
-        self._listeners.append(_stop)
+        self._trigger_unsubs.append(_stop)
         return _handle
 
     @callback
@@ -335,9 +335,9 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
     @callback
     def async_stop_triggers(self) -> None:
         """Stop listeners and pending downloads."""
-        for unsub in self._listeners:
+        for unsub in self._trigger_unsubs:
             unsub()
-        self._listeners.clear()
+        self._trigger_unsubs.clear()
         for unsub in self._scheduled.values():
             unsub()
         self._scheduled.clear()

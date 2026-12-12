@@ -128,12 +128,15 @@ def _safety_field(current: Mapping[str, Any]) -> dict[Any, Any]:
     }
 
 
-def _condition_field(current: Mapping[str, Any], domains: list[str]) -> dict[Any, Any]:
+CONDITION_DOMAINS = ["binary_sensor", "light", "switch", "input_boolean"]
+
+
+def _condition_field(current: Mapping[str, Any]) -> dict[Any, Any]:
     entity = current.get(CONF_CONDITION_ENTITY)
     return {
         vol.Optional(
             CONF_CONDITION_ENTITY, **({"default": entity} if entity else {})
-        ): selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
+        ): selector.EntitySelector(selector.EntitySelectorConfig(domain=CONDITION_DOMAINS))
     }
 
 
@@ -179,7 +182,7 @@ def _power_schema(current: Mapping[str, Any], mode: str) -> vol.Schema:
                     mode=selector.NumberSelectorMode.BOX,
                 )
             ),
-            **_condition_field(current if same_mode else {}, ["binary_sensor", "input_boolean"]),
+            **_condition_field(current if same_mode else {}),
             **_safety_field(current),
         }
     )
@@ -198,9 +201,7 @@ def _motion_schema(current: Mapping[str, Any]) -> vol.Schema:
                     device_class=["motion", "occupancy", "presence"],
                 )
             ),
-            **_condition_field(
-                current if same_mode else {}, ["switch", "binary_sensor", "input_boolean"]
-            ),
+            **_condition_field(current if same_mode else {}),
             **_safety_field(current),
         }
     )
