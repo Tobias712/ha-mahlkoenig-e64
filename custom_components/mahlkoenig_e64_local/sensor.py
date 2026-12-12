@@ -553,11 +553,13 @@ class E64RecipeTypeSensor(E64Entity, SensorEntity):
 
 
 def _slot_attrs(slot: CloudSlot) -> dict[str, Any]:
+    # The cloud counts slots from 0 like the grinder's selected slot; the
+    # display and the rest of this integration count from 1.
     recipe = slot.recipe
     if recipe is None:
-        return {"slot": slot.slot, "name": None}
+        return {"slot": slot.slot + 1, "name": None}
     return {
-        "slot": slot.slot,
+        "slot": slot.slot + 1,
         "name": recipe.name,
         "bean": recipe.bean,
         "type": recipe.recipe_type,

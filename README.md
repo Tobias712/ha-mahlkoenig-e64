@@ -206,7 +206,7 @@ Wer die Rezepte in der App **Mahlkönig Sync** verwaltet, kann zusätzlich die C
 - die Rezepte im Konto und
 - welches Rezept auf welchem Platz der Mühle liegt.
 
-Der Sensor **Cloud-Rezepte** zeigt die Zahl der belegten Plätze; Namen, Bohne, Dosis, Out, Extraktionszeit und Mahlgrad je Platz stehen in den Attributen (`slots`).
+Der Sensor **Cloud-Rezepte** zeigt die Zahl der belegten Plätze; Namen, Bohne, Dosis, Out, Extraktionszeit und Mahlgrad je Platz stehen in den Attributen (`slots`). Die Cloud zählt Plätze ab 0; der Sensor zeigt sie wie das Display ab 1.
 
 - **Nur lesend:** Der Cloud-Client kennt ausschließlich Lese-Endpunkte und verweigert alle anderen (`cloud.py`, `READ_PATHS`). An der Mühle und in der Cloud wird nichts verändert.
 - **Unabhängig vom lokalen Teil:** Ist die Cloud nicht erreichbar oder lehnt sie die Anmeldung ab, wird nur der Cloud-Sensor unavailable (bei abgelehnter Anmeldung mit Hinweis in den Reparaturen). Mahlungen, Shots und Statistik laufen lokal weiter.
