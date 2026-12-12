@@ -31,6 +31,7 @@ REQUIRED_COLUMNS: dict[str, frozenset[str]] = {
             "grind_id",
             "grind_date_time",
             "recipe_index",
+            "recipe_data_id",
             "grind_ddd",
             "grind_duration",
             "grind_weight",
@@ -76,6 +77,22 @@ class SchemaError(DatabaseError):
 
 
 @dataclass(slots=True)
+class RecipeTarget:
+    """Target values of the recipe version that was active for a grind.
+
+    The grinder stores a new ``recipe_data`` row whenever a recipe changes
+    (also by Grind-by-Sync), and every grind points to the version it used.
+    """
+
+    mode: str | None
+    recipe_type: str | None
+    dose_g: float | None
+    coarseness: int | None
+    brew_time_s: float | None
+    brew_weight_g: float | None
+
+
+@dataclass(slots=True)
 class Grind:
     """One grinding event."""
 
@@ -89,6 +106,15 @@ class Grind:
     successful: bool
     trigger: str | None
     gbs_enabled: bool
+    target: RecipeTarget | None = None
+
+    @property
+    def dose_deviation_g(self) -> float | None:
+        """Ground weight minus target dose (grind-by-weight recipes only)."""
+        t = self.target
+        if not self.successful or t is None or t.mode != "ByWeight" or not t.dose_g:
+            return None
+        return round(self.weight_g - t.dose_g, 2)
 
 
 @dataclass(slots=True)
@@ -107,6 +133,23 @@ class Brew:
     dose_g: float | None
     ratio: float | None
     valid: bool
+    recipe_index: int | None = None
+    target_yield_g: float | None = None
+    target_time_s: float | None = None
+
+    @property
+    def yield_deviation_g(self) -> float | None:
+        """Yield minus the recipe's target yield."""
+        if self.target_yield_g is None:
+            return None
+        return round(self.yield_g - self.target_yield_g, 1)
+
+    @property
+    def time_deviation_s(self) -> float | None:
+        """Brew time minus the recipe's target time."""
+        if self.target_time_s is None:
+            return None
+        return round(self.duration_s - self.target_time_s, 1)
 
 
 @dataclass(slots=True)
@@ -121,6 +164,14 @@ class Recipe:
     coarseness: int
     brew_time_s: float | None
     brew_weight_g: float | None
+
+
+@dataclass(slots=True)
+class RecipeUsage:
+    """How often a recipe slot was used for successful grinds."""
+
+    total: int = 0
+    today: int = 0
 
 
 @dataclass(slots=True)
@@ -150,6 +201,24 @@ class GrinderData:
     active_alerts: list[Alert] = field(default_factory=list)
     standby_after_s: int | None = None
     predicted_grind_size_um: float | None = None
+    recipe_usage: dict[int, RecipeUsage] = field(default_factory=dict)
+    # Successful grinds the grinder stored without a recipe slot (seen with
+    # portafilter detection); counted separately so the statistics add up.
+    usage_without_slot: RecipeUsage = field(default_factory=RecipeUsage)
+    # Names chosen by the user (the grinder stores none); filled in by the
+    # integration from its options, not by the parser.
+    recipe_names: dict[int, str] = field(default_factory=dict)
+
+    def recipe_label(self, index: int | None) -> str | None:
+        """User name of a recipe slot, or e.g. "Rezept 2 · DoubleShot"."""
+        if index is None:
+            return None
+        if name := self.recipe_names.get(index):
+            return name
+        recipe = self.recipes.get(index)
+        if recipe and recipe.recipe_type:
+            return f"Rezept {index} · {recipe.recipe_type}"
+        return f"Rezept {index}"
 
     @property
     def last_grind(self) -> Grind | None:
@@ -283,26 +352,43 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     # Recent grinds
     rows = conn.execute(
         """
-        SELECT grind_id, grind_date_time, recipe_index, grind_ddd, grind_duration,
-               grind_weight, grind_successfull, grind_trigger_id, recipe_gbs_enabled
-        FROM grind_log ORDER BY grind_id DESC LIMIT ?
+        SELECT g.grind_id, g.grind_date_time, g.recipe_index, g.grind_ddd, g.grind_duration,
+               g.grind_weight, g.grind_successfull, g.grind_trigger_id, g.recipe_gbs_enabled,
+               d.recipe_data_id AS d_id, d.recipe_mode_id, d.recipe_type_id, d.recipe_amount,
+               d.recipe_coarseness, d.recipe_brew_time, d.recipe_brew_weight
+        FROM grind_log g LEFT JOIN recipe_data d ON d.recipe_data_id = g.recipe_data_id
+        ORDER BY g.grind_id DESC LIMIT ?
         """,
         (RECENT_LIMIT,),
     ).fetchall()
     for row in reversed(rows):
         recipe = data.recipes.get(row["recipe_index"])
+        target = (
+            RecipeTarget(
+                mode=recipe_modes.get(row["recipe_mode_id"]),
+                recipe_type=recipe_types.get(row["recipe_type_id"]),
+                dose_g=_mg_to_g(row["recipe_amount"]),
+                coarseness=row["recipe_coarseness"],
+                brew_time_s=_ms_to_s(row["recipe_brew_time"]),
+                brew_weight_g=_mg_to_g(row["recipe_brew_weight"]),
+            )
+            if row["d_id"] is not None
+            else None
+        )
         data.recent_grinds.append(
             Grind(
                 grind_id=row["grind_id"],
                 time=_parse_time(row["grind_date_time"]),
                 recipe_index=row["recipe_index"],
-                recipe_type=recipe.recipe_type if recipe else None,
+                recipe_type=(target.recipe_type if target else None)
+                or (recipe.recipe_type if recipe else None),
                 weight_g=_mg_to_g(row["grind_weight"]) or 0.0,
                 duration_s=_ms_to_s(row["grind_duration"]) or 0.0,
                 disc_distance_um=round((row["grind_ddd"] or 0) / 10, 1),
                 successful=bool(row["grind_successfull"]),
                 trigger=triggers.get(row["grind_trigger_id"]),
                 gbs_enabled=bool(row["recipe_gbs_enabled"]),
+                target=target,
             )
         )
 
@@ -318,8 +404,11 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
     rows = conn.execute(
         """
         SELECT b.brew_id, b.grind_id, b.brew_duration, b.brew_mass, b.brew_validity,
-               g.grind_date_time, g.grind_weight
-        FROM brew_events b LEFT JOIN grind_log g ON g.grind_id = b.grind_id
+               g.grind_date_time, g.grind_weight, g.recipe_index,
+               d.recipe_brew_time, d.recipe_brew_weight
+        FROM brew_events b
+        LEFT JOIN grind_log g ON g.grind_id = b.grind_id
+        LEFT JOIN recipe_data d ON d.recipe_data_id = g.recipe_data_id
         ORDER BY b.brew_id DESC LIMIT ?
         """,
         (RECENT_LIMIT,),
@@ -337,24 +426,35 @@ def _read(conn: sqlite3.Connection, since: datetime | None) -> GrinderData:
                 dose_g=dose_g,
                 ratio=round(yield_g / dose_g, 2) if dose_g else None,
                 valid=bool(row["brew_validity"]),
+                recipe_index=row["recipe_index"],
+                target_yield_g=_mg_to_g(row["recipe_brew_weight"]),
+                target_time_s=_ms_to_s(row["recipe_brew_time"]),
             )
         )
     data.brews_total = conn.execute("SELECT COUNT(*) FROM brew_events").fetchone()[0]
 
-    if since is not None:
-        since_utc = since.astimezone(UTC)
-        for grind_time_raw, has_brew in conn.execute(
-            """
-            SELECT g.grind_date_time,
-                   EXISTS (SELECT 1 FROM brew_events b WHERE b.grind_id = g.grind_id)
-            FROM grind_log g WHERE g.grind_successfull = 1
-            """
-        ):
-            grind_time = _parse_time(grind_time_raw)
-            if grind_time is not None and grind_time >= since_utc:
-                data.grinds_since += 1
-                if has_brew:
-                    data.brews_since += 1
+    since_utc = since.astimezone(UTC) if since is not None else None
+    for index in data.recipes:
+        data.recipe_usage[index] = RecipeUsage()
+    for recipe_index, grind_time_raw, has_brew in conn.execute(
+        """
+        SELECT g.recipe_index, g.grind_date_time,
+               EXISTS (SELECT 1 FROM brew_events b WHERE b.grind_id = g.grind_id)
+        FROM grind_log g WHERE g.grind_successfull = 1
+        """
+    ):
+        usage = (
+            data.recipe_usage.setdefault(recipe_index, RecipeUsage())
+            if recipe_index is not None
+            else data.usage_without_slot
+        )
+        usage.total += 1
+        grind_time = _parse_time(grind_time_raw)
+        if since_utc is not None and grind_time is not None and grind_time >= since_utc:
+            data.grinds_since += 1
+            if has_brew:
+                data.brews_since += 1
+            usage.today += 1
 
     # Active alerts: a row with alert_active = 1 is cleared by a later row whose
     # alert_related_id points to it.

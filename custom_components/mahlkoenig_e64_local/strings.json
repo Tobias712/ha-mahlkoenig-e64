@@ -87,7 +87,11 @@
   "options": {
     "step": {
       "init": {
-        "title": "Options"
+        "title": "Options",
+        "menu_options": {
+          "trigger": "Download trigger",
+          "recipe_names": "Recipe names"
+        }
       },
       "trigger": {
         "title": "How should data be fetched?",
@@ -125,6 +129,18 @@
         "description": "**Caution:** with a fixed interval the database is downloaded regardless of use – about 96 times a day at 15 minutes, 720 times at 2 minutes. Only use this if neither a smart plug nor a motion sensor is available.",
         "data": {
           "scan_interval": "Interval"
+        }
+      },
+      "recipe_names": {
+        "title": "Recipe names",
+        "description": "The grinder stores no names for its recipes, only number and type. Give the slots names so you can recognise them in sensors, events and statistics. Empty fields show e.g. “Rezept 2 · DoubleShot”.\n\nCurrent recipes on the grinder:\n{recipes}\n\nNames belong to the slot number: if you swap recipes on the grinder, adjust the names here.",
+        "data": {
+          "recipe_1": "Recipe 1",
+          "recipe_2": "Recipe 2",
+          "recipe_3": "Recipe 3",
+          "recipe_4": "Recipe 4",
+          "recipe_5": "Recipe 5",
+          "recipe_6": "Recipe 6"
         }
       }
     }
@@ -243,6 +259,21 @@
       },
       "last_download": {
         "name": "Last database download"
+      },
+      "last_grind_recipe": {
+        "name": "Last grind recipe"
+      },
+      "last_grind_dose_deviation": {
+        "name": "Last grind dose deviation"
+      },
+      "last_shot_yield_deviation": {
+        "name": "Last shot yield deviation"
+      },
+      "last_shot_time_deviation": {
+        "name": "Last shot time deviation"
+      },
+      "recipe_grinds": {
+        "name": "Grinds {name}"
       }
     }
   }

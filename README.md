@@ -28,13 +28,21 @@ Auslöser und Intervalle lassen sich später unter *Konfigurieren* ändern. Der 
 | Bereich | Entitäten |
 |---|---|
 | Ereignisse | `event` **Mahlvorgang** und **Shot** – je ein Ereignis pro neuem Eintrag (ideal für Automationen) |
-| Letzter Mahlvorgang | Zeitpunkt, Mahlgewicht (g), Mahldauer (s), Mahlscheibenabstand (µm); Attribute: Erfolg, Auslöser, Rezept, Grind-by-Sync |
-| Letzter Shot (Sync Scale) | Zeitpunkt des zugehörigen Mahlvorgangs*, Ausbeute (g), Brühzeit (s), Brühverhältnis (Ausbeute ÷ gemessenes Mahlgewicht) |
-| Zähler | Mahlvorgänge heute/gesamt, Shots heute/gesamt, gesamt gemahlen (kg) |
-| Rezept | gewähltes Rezept (alle Rezepte als Attribut), Dosis, Zielausbeute, Zielbrühzeit, Mahlgrad, vorhergesagte Mahlgröße (GbS) |
+| Letzter Mahlvorgang | Zeitpunkt, Rezept (Name), Mahlgewicht (g), Abweichung vom Soll (g), Mahldauer (s), Mahlscheibenabstand (µm); Attribute: Sollwerte der damals gültigen Rezeptversion, Erfolg, Auslöser, Grind-by-Sync |
+| Letzter Shot (Sync Scale) | Zeitpunkt des zugehörigen Mahlvorgangs*, Ausbeute (g), Brühzeit (s), Brühverhältnis (Ausbeute ÷ gemessenes Mahlgewicht), Abweichung von Zielausbeute und Zielbrühzeit |
+| Zähler | Mahlvorgänge heute/gesamt, Shots heute/gesamt, gesamt gemahlen (kg), **Mahlvorgänge pro Rezept** (mit „heute“ und Anteil in %) |
+| Rezept | gewähltes Rezept (Name; alle Rezepte als Attribut), Dosis, Zielausbeute, Zielbrühzeit, Mahlgrad, vorhergesagte Mahlgröße (GbS) |
 | Status | Binärsensor „Warnung“, Anzahl aktiver Warnungen, letzter Datenbankabruf |
 
 \* Shots haben in der Datenbank keinen eigenen Zeitstempel.
+
+### Rezeptnamen und Statistik pro Rezept
+
+Die Mühle speichert für ihre Rezepte keine Namen, nur Nummer, Typ und Symbol. Unter *Konfigurieren → Rezeptnamen* vergibst du Namen pro Rezeptplatz; der Dialog zeigt dazu Typ, Modus, Dosis und Mahlgrad jedes Platzes. Ohne Namen erscheint z. B. „Rezept 2 · DoubleShot“. Die Namen hängen an der Rezeptnummer – tauschst du Rezepte an der Mühle, passe die Namen an.
+
+Für jeden Rezeptplatz gibt es einen Zähler „Mahlvorgänge ‹Name›“ (nur erfolgreiche Mahlvorgänge; ungenutzte, inaktive Plätze sind standardmäßig deaktiviert). Weil die Zähler nur steigen, führt Home Assistant dafür Langzeitstatistiken – z. B. in einer Statistik-Karte mit Zeitraum „Woche“ und Statistikart „Änderung“ für die Nutzung pro Woche. Mahlvorgänge, die die Mühle ohne Rezeptplatz speichert (bei Siebträgererkennung beobachtet), stehen als Attribut `grinds_without_recipe_slot` am Sensor „Gewähltes Rezept“.
+
+Zu jedem Mahlvorgang liest die Integration die damals gültige Version des Rezepts (die Mühle legt bei jeder Änderung eine neue Version an, auch durch Grind-by-Sync). So lassen sich Soll und Ist vergleichen und der Mahlgrad im Verlauf verfolgen.
 
 Seriennummer, Modell und Firmware stehen in den Geräteinformationen (Firmware wird täglich aktualisiert). Keine Live-Werte während des Mahlens, keine Steuerung – die Integration liest nur.
 

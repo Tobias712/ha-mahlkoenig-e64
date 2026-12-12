@@ -94,3 +94,54 @@ def test_rejects_truncated_copy() -> None:
 def test_missing_column_raises_schema_error() -> None:
     with pytest.raises(SchemaError, match=r"brew_events\.brew_mass"):
         parse_database(build_db(drop_column=True))
+
+
+def test_grind_uses_historic_recipe_version() -> None:
+    data = parse_database(build_db())
+    g2 = next(g for g in data.recent_grinds if g.grind_id == 2)
+    assert g2.target is not None
+    # Grind 2 used the older version of slot 2 (17 g), not today's 18 g.
+    assert (g2.target.dose_g, g2.target.coarseness, g2.target.brew_weight_g) == (17.0, 125, 36.0)
+    assert g2.dose_deviation_g == 1.1
+    last = data.last_grind
+    assert last is not None and last.target is not None
+    assert last.target.mode == "ByWeight"
+    assert last.dose_deviation_g == 0.05
+
+
+def test_failed_grind_has_no_deviation() -> None:
+    data = parse_database(build_db())
+    g3 = next(g for g in data.recent_grinds if g.grind_id == 3)
+    assert g3.dose_deviation_g is None
+
+
+def test_shot_targets_and_deviations() -> None:
+    data = parse_database(build_db())
+    b1, b2 = data.recent_brews
+    assert (b1.recipe_index, b1.target_yield_g, b1.target_time_s) == (2, 36.0, 24.0)
+    assert (b1.yield_deviation_g, b1.time_deviation_s) == (0.2, 1.0)
+    assert (b2.recipe_index, b2.target_yield_g, b2.target_time_s) == (1, 20.0, 25.0)
+    assert (b2.yield_deviation_g, b2.time_deviation_s) == (0.0, -0.5)
+
+
+def test_recipe_usage() -> None:
+    data = parse_database(build_db(), datetime(2026, 12, 12, tzinfo=BERLIN))
+    assert data.recipe_usage[2].total == 2  # grinds 1 and 2 (grind 3 failed)
+    assert data.recipe_usage[2].today == 0
+    assert data.recipe_usage[1].total == 1
+    assert data.recipe_usage[1].today == 1
+
+
+def test_recipe_labels() -> None:
+    data = parse_database(build_db())
+    assert data.recipe_label(2) == "Rezept 2 · DoubleShot"
+    assert data.recipe_label(9) == "Rezept 9"
+    assert data.recipe_label(None) is None
+    data.recipe_names = {2: "Hausmischung"}
+    assert data.recipe_label(2) == "Hausmischung"
+
+
+def test_usage_without_slot_counts_unassigned_grinds() -> None:
+    data = parse_database(build_db())
+    assigned = sum(u.total for u in data.recipe_usage.values())
+    assert assigned + data.usage_without_slot.total == data.grinds_successful

@@ -52,10 +52,15 @@ class E64GrindEvent(E64Entity, EventEntity):
                     "weight_g": grind.weight_g,
                     "duration_s": grind.duration_s,
                     "disc_distance_um": grind.disc_distance_um,
+                    "recipe": self.coordinator.data.recipe_label(grind.recipe_index),
                     "recipe_index": grind.recipe_index,
                     "recipe_type": grind.recipe_type,
                     "successful": grind.successful,
                     "trigger": grind.trigger,
+                    "dose_deviation_g": grind.dose_deviation_g,
+                    "target_mode": grind.target.mode if grind.target else None,
+                    "target_dose_g": grind.target.dose_g if grind.target else None,
+                    "target_coarseness": grind.target.coarseness if grind.target else None,
                 },
             )
             self._last_id = grind.grind_id
@@ -91,6 +96,12 @@ class E64ShotEvent(E64Entity, EventEntity):
                     "dose_g": brew.dose_g,
                     "ratio": brew.ratio,
                     "valid": brew.valid,
+                    "recipe": self.coordinator.data.recipe_label(brew.recipe_index),
+                    "recipe_index": brew.recipe_index,
+                    "target_yield_g": brew.target_yield_g,
+                    "yield_deviation_g": brew.yield_deviation_g,
+                    "target_brew_time_s": brew.target_time_s,
+                    "time_deviation_s": brew.time_deviation_s,
                 },
             )
             self._last_id = brew.brew_id

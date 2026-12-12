@@ -27,6 +27,10 @@ DEFAULT_SCAN_INTERVAL: Final = 900  # s, interval mode
 MIN_SCAN_INTERVAL: Final = 120
 MAX_SCAN_INTERVAL: Final = 86400
 
+# Options: user-chosen recipe names ({"1": "Hausmischung", ...}); the grinder stores none
+CONF_RECIPE_NAMES: Final = "recipe_names"
+RECIPE_SLOTS: Final = range(1, 7)  # the E64 WS has six recipe slots
+
 CONF_SAFETY_INTERVAL: Final = "safety_interval"
 DEFAULT_SAFETY_INTERVAL: Final = 6  # h, catch-up download in trigger modes
 MIN_SAFETY_INTERVAL: Final = 1

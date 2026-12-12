@@ -19,6 +19,7 @@ from .const import (
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
+    CONF_RECIPE_NAMES,
     CONF_SAFETY_INTERVAL,
     CONF_SCAN_INTERVAL,
     CONF_TRIGGER_MODE,
@@ -31,6 +32,7 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SAFETY_INTERVAL,
     MIN_SCAN_INTERVAL,
+    RECIPE_SLOTS,
     TRIGGER_INTERVAL,
     TRIGGER_MODES,
     TRIGGER_MOTION,
@@ -365,7 +367,7 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
 
 
 class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
-    """Change how downloads are triggered."""
+    """Change how downloads are triggered and name the recipes."""
 
     _mode = TRIGGER_POWER
 
@@ -374,8 +376,54 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
         return self.config_entry.options
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Start with the trigger selection."""
-        return await self.async_step_trigger()
+        """Choose what to change."""
+        return self.async_show_menu(step_id="init", menu_options=["trigger", "recipe_names"])
 
     async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
-        return self.async_create_entry(data=options)
+        # Keep the recipe names when only the trigger changes.
+        names = self.config_entry.options.get(CONF_RECIPE_NAMES, {})
+        return self.async_create_entry(data={**options, CONF_RECIPE_NAMES: names})
+
+    async def async_step_recipe_names(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Give the grinder's recipe slots names (the grinder stores none)."""
+        current = self.config_entry.options.get(CONF_RECIPE_NAMES, {})
+        if user_input is not None:
+            names = {
+                str(slot): user_input[f"recipe_{slot}"].strip()
+                for slot in RECIPE_SLOTS
+                if (user_input.get(f"recipe_{slot}") or "").strip()
+            }
+            return self.async_create_entry(
+                data={**self.config_entry.options, CONF_RECIPE_NAMES: names}
+            )
+
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        coordinator = getattr(runtime, "coordinator", None)
+        recipes = coordinator.data.recipes if coordinator and coordinator.data else {}
+        slots = sorted(s for s in recipes if s in RECIPE_SLOTS) or list(RECIPE_SLOTS)
+        lines = []
+        for slot in slots:
+            recipe = recipes.get(slot)
+            if recipe is None:
+                lines.append(f"- Rezept {slot}")
+                continue
+            details = [recipe.recipe_type or "?", recipe.mode or "?"]
+            if recipe.dose_g:
+                details.append(f"{recipe.dose_g:g} g")
+            details.append(f"Mahlgrad {recipe.coarseness}")
+            if recipe.brew_weight_g:
+                details.append(f"Ziel {recipe.brew_weight_g:g} g")
+            state = "aktiv" if recipe.active else "inaktiv"
+            lines.append(f"- Rezept {slot} ({state}): " + ", ".join(details))
+        schema = vol.Schema(
+            {vol.Optional(f"recipe_{slot}"): selector.TextSelector() for slot in slots}
+        )
+        return self.async_show_form(
+            step_id="recipe_names",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {f"recipe_{k}": v for k, v in current.items()}
+            ),
+            description_placeholders={"recipes": "\n".join(lines)},
+        )

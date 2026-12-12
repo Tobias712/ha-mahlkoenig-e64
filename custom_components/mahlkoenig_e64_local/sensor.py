@@ -17,6 +17,7 @@ from homeassistant.const import EntityCategory, UnitOfMass, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import RECIPE_SLOTS
 from .coordinator import E64ConfigEntry
 from .entity import E64Entity
 from .parser import GrinderData
@@ -48,6 +49,18 @@ def _recipe(fn: Callable[[Any], Value]) -> Callable[[GrinderData], Value]:
     return lambda d: fn(d.selected_recipe) if d.selected_recipe else None
 
 
+def _target_attrs(target: Any) -> dict[str, Any]:
+    if target is None:
+        return {}
+    return {
+        "target_mode": target.mode,
+        "target_dose_g": target.dose_g,
+        "target_coarseness": target.coarseness,
+        "target_yield_g": target.brew_weight_g,
+        "target_brew_time_s": target.brew_time_s,
+    }
+
+
 def _grind_attrs(d: GrinderData) -> dict[str, Any] | None:
     g = d.last_grind
     if g is None:
@@ -55,9 +68,28 @@ def _grind_attrs(d: GrinderData) -> dict[str, Any] | None:
     return {
         "successful": g.successful,
         "trigger": g.trigger,
+        "recipe": d.recipe_label(g.recipe_index),
         "recipe_index": g.recipe_index,
         "recipe_type": g.recipe_type,
         "grind_by_sync": g.gbs_enabled,
+        "dose_deviation_g": g.dose_deviation_g,
+        **_target_attrs(g.target),
+    }
+
+
+def _shot_attrs(d: GrinderData) -> dict[str, Any] | None:
+    b = d.last_brew
+    if b is None:
+        return None
+    return {
+        "recipe": d.recipe_label(b.recipe_index),
+        "recipe_index": b.recipe_index,
+        "dose_g": b.dose_g,
+        "target_yield_g": b.target_yield_g,
+        "yield_deviation_g": b.yield_deviation_g,
+        "target_brew_time_s": b.target_time_s,
+        "time_deviation_s": b.time_deviation_s,
+        "valid": b.valid,
     }
 
 
@@ -65,15 +97,21 @@ def _recipe_attrs(d: GrinderData) -> dict[str, Any] | None:
     r = d.selected_recipe
     if r is None:
         return None
+    usage = d.recipe_usage.get(r.index)
     return {
+        "recipe_index": r.index,
         "mode": r.mode,
         "recipe_type": r.recipe_type,
+        "grinds_total": usage.total if usage else None,
+        "grinds_today": usage.today if usage else None,
+        "grinds_without_recipe_slot": d.usage_without_slot.total,
         "dose_g": r.dose_g,
         "coarseness": r.coarseness,
         "target_brew_time_s": r.brew_time_s,
         "target_yield_g": r.brew_weight_g,
         "all_recipes": {
             idx: {
+                "name": d.recipe_label(idx),
                 "active": rec.active,
                 "mode": rec.mode,
                 "dose_g": rec.dose_g,
@@ -121,12 +159,28 @@ SENSORS: tuple[E64SensorDescription, ...] = (
         suggested_display_precision=1,
         value_fn=_grind(lambda g: g.disc_distance_um),
     ),
+    E64SensorDescription(
+        key="last_grind_recipe",
+        translation_key="last_grind_recipe",
+        value_fn=lambda d: d.recipe_label(d.last_grind.recipe_index) if d.last_grind else None,
+        attrs_fn=_grind_attrs,
+    ),
+    E64SensorDescription(
+        key="last_grind_dose_deviation",
+        translation_key="last_grind_dose_deviation",
+        device_class=SensorDeviceClass.WEIGHT,
+        native_unit_of_measurement=UnitOfMass.GRAMS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=_grind(lambda g: g.dose_deviation_g),
+    ),
     # Last shot (Sync Scale)
     E64SensorDescription(
         key="last_shot_time",
         translation_key="last_shot_time",
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=_brew(lambda b: b.grind_time),
+        attrs_fn=_shot_attrs,
     ),
     E64SensorDescription(
         key="last_shot_yield",
@@ -152,6 +206,24 @@ SENSORS: tuple[E64SensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
         value_fn=_brew(lambda b: b.ratio),
+    ),
+    E64SensorDescription(
+        key="last_shot_yield_deviation",
+        translation_key="last_shot_yield_deviation",
+        device_class=SensorDeviceClass.WEIGHT,
+        native_unit_of_measurement=UnitOfMass.GRAMS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=_brew(lambda b: b.yield_deviation_g),
+    ),
+    E64SensorDescription(
+        key="last_shot_time_deviation",
+        translation_key="last_shot_time_deviation",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=_brew(lambda b: b.time_deviation_s),
     ),
     # Counters
     E64SensorDescription(
@@ -191,7 +263,7 @@ SENSORS: tuple[E64SensorDescription, ...] = (
     E64SensorDescription(
         key="selected_recipe",
         translation_key="selected_recipe",
-        value_fn=lambda d: d.selected_recipe_index,
+        value_fn=lambda d: d.recipe_label(d.selected_recipe_index),
         attrs_fn=_recipe_attrs,
     ),
     E64SensorDescription(
@@ -257,6 +329,12 @@ async def async_setup_entry(
     """Set up sensors."""
     entities: list[SensorEntity] = [E64Sensor(entry, description) for description in SENSORS]
     entities.append(E64LastDownloadSensor(entry))
+    data = entry.runtime_data.coordinator.data
+    entities.extend(
+        E64RecipeUsageSensor(entry, index)
+        for index in sorted(set(data.recipes) | set(data.recipe_usage))
+        if index in RECIPE_SLOTS
+    )
     async_add_entities(entities)
 
 
@@ -303,4 +381,49 @@ class E64LastDownloadSensor(E64Entity, SensorEntity):
             "trigger_mode": self.coordinator.trigger_mode,
             "downloads_since_start": self.coordinator.download_count,
             "next_scheduled_download": nxt.isoformat() if nxt else None,
+        }
+
+
+class E64RecipeUsageSensor(E64Entity, SensorEntity):
+    """Successful grinds of one recipe slot (long-term statistics per recipe)."""
+
+    _attr_translation_key = "recipe_grinds"
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def __init__(self, entry: E64ConfigEntry, index: int) -> None:
+        super().__init__(entry, f"recipe_{index}_grinds")
+        self._index = index
+        data = self.coordinator.data
+        self._attr_translation_placeholders = {"name": data.recipe_label(index) or str(index)}
+        recipe = data.recipes.get(index)
+        # Unused slots stay hidden until the user enables them.
+        self._attr_entity_registry_enabled_default = bool(recipe and recipe.active) or bool(
+            data.recipe_usage.get(index) and data.recipe_usage[index].total
+        )
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of successful grinds with this recipe."""
+        usage = self.coordinator.data.recipe_usage.get(self._index)
+        return usage.total if usage else 0
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Today's count, share and the recipe's current settings."""
+        data = self.coordinator.data
+        usage = data.recipe_usage.get(self._index)
+        total = usage.total if usage else 0
+        recipe = data.recipes.get(self._index)
+        return {
+            "recipe": data.recipe_label(self._index),
+            "recipe_index": self._index,
+            "grinds_today": usage.today if usage else 0,
+            "share_percent": round(100 * total / data.grinds_successful, 1)
+            if data.grinds_successful
+            else None,
+            "active": recipe.active if recipe else None,
+            "mode": recipe.mode if recipe else None,
+            "recipe_type": recipe.recipe_type if recipe else None,
+            "dose_g": recipe.dose_g if recipe else None,
+            "coarseness": recipe.coarseness if recipe else None,
         }

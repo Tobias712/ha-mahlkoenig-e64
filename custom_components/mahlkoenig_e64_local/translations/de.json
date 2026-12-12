@@ -87,7 +87,11 @@
   "options": {
     "step": {
       "init": {
-        "title": "Optionen"
+        "title": "Optionen",
+        "menu_options": {
+          "trigger": "Auslöser für den Datenabruf",
+          "recipe_names": "Rezeptnamen"
+        }
       },
       "trigger": {
         "title": "Wie sollen die Daten abgerufen werden?",
@@ -125,6 +129,18 @@
         "description": "**Achtung:** Bei festem Intervall wird die Datenbank unabhängig von der Nutzung abgerufen – bei 15 Minuten rund 96 Mal pro Tag, bei 2 Minuten 720 Mal. Nur verwenden, wenn weder Zwischenstecker noch Bewegungsmelder zur Verfügung stehen.",
         "data": {
           "scan_interval": "Intervall"
+        }
+      },
+      "recipe_names": {
+        "title": "Rezeptnamen",
+        "description": "Die Mühle speichert für ihre Rezepte keine Namen, nur Nummer und Typ. Vergib hier Namen, damit du die Rezepte in Sensoren, Ereignissen und Statistiken wiedererkennst. Leere Felder zeigen z. B. „Rezept 2 · DoubleShot“.\n\nAktuelle Rezepte der Mühle:\n{recipes}\n\nDie Namen hängen an der Rezeptnummer: Wenn du Rezepte an der Mühle tauschst, passe die Namen hier an.",
+        "data": {
+          "recipe_1": "Rezept 1",
+          "recipe_2": "Rezept 2",
+          "recipe_3": "Rezept 3",
+          "recipe_4": "Rezept 4",
+          "recipe_5": "Rezept 5",
+          "recipe_6": "Rezept 6"
         }
       }
     }
@@ -243,6 +259,21 @@
       },
       "last_download": {
         "name": "Letzter Datenbankabruf"
+      },
+      "last_grind_recipe": {
+        "name": "Rezept letzter Mahlvorgang"
+      },
+      "last_grind_dose_deviation": {
+        "name": "Abweichung Mahlgewicht letzter Vorgang"
+      },
+      "last_shot_yield_deviation": {
+        "name": "Abweichung Ausbeute letzter Shot"
+      },
+      "last_shot_time_deviation": {
+        "name": "Abweichung Brühzeit letzter Shot"
+      },
+      "recipe_grinds": {
+        "name": "Mahlvorgänge {name}"
       }
     }
   }

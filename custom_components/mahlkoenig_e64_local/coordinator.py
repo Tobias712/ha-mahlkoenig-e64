@@ -14,10 +14,11 @@ and downloads are never closer together than ``MIN_DOWNLOAD_SPACING``.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import logging
+from typing import Any
 
 import aiohttp
 
@@ -38,6 +39,7 @@ from .const import (
     CONF_MOTION_ENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_THRESHOLD,
+    CONF_RECIPE_NAMES,
     CONF_SAFETY_INTERVAL,
     CONF_SCAN_INTERVAL,
     CONF_TRIGGER_MODE,
@@ -153,6 +155,7 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
             # previous values and retry with the next download.
             raise UpdateFailed(f"Unusable database copy: {err}") from err
         self._delete_issue(ISSUE_SCHEMA_INCOMPATIBLE)
+        data.recipe_names = recipe_names_from_options(self.config_entry.options)
 
         if data.schema_version is not None and data.schema_version not in KNOWN_SCHEMA_VERSIONS:
             self._create_issue(
@@ -282,6 +285,15 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
 
     def _delete_issue(self, issue: str) -> None:
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(issue))
+
+
+def recipe_names_from_options(options: Mapping[str, Any]) -> dict[int, str]:
+    """Return the user's recipe names keyed by slot number."""
+    names: dict[int, str] = {}
+    for key, value in (options.get(CONF_RECIPE_NAMES) or {}).items():
+        if str(key).isdigit() and isinstance(value, str) and value.strip():
+            names[int(key)] = value.strip()
+    return names
 
 
 def _as_float(state: object) -> float | None:
