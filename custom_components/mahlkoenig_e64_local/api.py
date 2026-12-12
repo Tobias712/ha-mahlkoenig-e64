@@ -17,10 +17,12 @@ This module has no Home Assistant dependency.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from dataclasses import dataclass
 import hashlib
 import html
 import re
+import ssl
 from typing import Any
 
 import aiohttp
@@ -29,6 +31,7 @@ from .const import MAX_DOWNLOAD_BYTES
 from .parser import SQLITE_MAGIC
 
 _TIMEOUT = aiohttp.ClientTimeout(total=30)
+_TLS_TIMEOUT = 15  # seconds, certificate check during setup
 _SESSION_VALID = "session_valid"
 _PAGE_LIMIT = 1024 * 1024  # service page / API answers are a few KB
 
@@ -104,6 +107,7 @@ class E64Client:
         fingerprint: str | None = None,
     ) -> None:
         self._session = session
+        self._host = host
         self._base = f"https://{host}"
         self._password = password or ""
         self._ssl: aiohttp.Fingerprint | bool = (
@@ -118,17 +122,28 @@ class E64Client:
         return isinstance(self._ssl, aiohttp.Fingerprint)
 
     async def async_fetch_fingerprint(self) -> str:
-        """Connect once and return the SHA-256 fingerprint of the grinder's certificate."""
+        """Connect once and return the SHA-256 fingerprint of the grinder's certificate.
+
+        Uses a plain TLS connection instead of an HTTP request: aiohttp may
+        release a small response's connection before its certificate can be read.
+        """
+        # No CA bundle is loaded, so creating the context does not block.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        writer = None
         try:
-            async with self._session.get(
-                f"{self._base}/login.php", ssl=False, timeout=_TIMEOUT, allow_redirects=False
-            ) as resp:
-                transport = resp.connection.transport if resp.connection else None
-                ssl_object = transport.get_extra_info("ssl_object") if transport else None
-                der = ssl_object.getpeercert(binary_form=True) if ssl_object else None
-                await resp.read()
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise E64ConnectionError(f"Could not connect: {err}") from err
+            async with asyncio.timeout(_TLS_TIMEOUT):
+                _, writer = await asyncio.open_connection(self._host, 443, ssl=context)
+            ssl_object = writer.get_extra_info("ssl_object")
+            der = ssl_object.getpeercert(binary_form=True) if ssl_object else None
+        except (OSError, ssl.SSLError, TimeoutError) as err:
+            raise E64ConnectionError(f"TLS connection to {self._host}:443 failed: {err}") from err
+        finally:
+            if writer is not None:
+                writer.close()
+                with contextlib.suppress(OSError, ssl.SSLError):
+                    await writer.wait_closed()
         if not der:
             raise E64ConnectionError("Grinder did not present a certificate")
         return format_fingerprint(hashlib.sha256(der).digest())

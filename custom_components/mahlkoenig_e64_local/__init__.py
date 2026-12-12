@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import aiohttp
 
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, Platform
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, Platform, __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import CONF_CERT_FINGERPRINT, DOMAIN, ISSUE_CERT_CHANGED
@@ -18,16 +17,16 @@ PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SE
 
 
 def create_session(hass: HomeAssistant) -> aiohttp.ClientSession:
-    """Session that keeps cookies for an IP host (needed for PHPSESSID).
+    """Own session that keeps cookies for an IP host (needed for PHPSESSID).
 
-    TLS verification is done per request via the pinned certificate
-    fingerprint (see api.E64Client).
+    A separate session (not Home Assistant's shared one) because it holds the
+    grinder's login cookie and is closed again by this integration. TLS is
+    checked per request against the pinned certificate fingerprint
+    (see api.E64Client).
     """
-    return async_create_clientsession(
-        hass,
-        verify_ssl=False,
-        auto_cleanup=False,
+    return aiohttp.ClientSession(
         cookie_jar=aiohttp.CookieJar(unsafe=True),
+        headers={"User-Agent": f"HomeAssistant/{HA_VERSION} {DOMAIN}"},
     )
 
 

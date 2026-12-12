@@ -76,6 +76,7 @@ def _errors_for(err: Exception) -> dict[str, str]:
     if isinstance(err, E64CertificateError):
         return {"base": "certificate_changed"}
     if isinstance(err, E64Error):
+        _LOGGER.warning("Connection to the grinder failed: %s", err)
         return {"base": "cannot_connect"}
     _LOGGER.exception("Unexpected error", exc_info=err)
     return {"base": "unknown"}
