@@ -224,7 +224,7 @@
       },
       "gbs": {
         "title": "Grind-by-Sync mit einer Waage in Home Assistant",
-        "description": "Home Assistant übernimmt die Rolle der Kaffeemaschine, die die Mühle abfragt (Xenia-Protokoll), und misst jeden Shot mit deiner Waage. Nach dem Shot stellt die Mühle den Mahlgrad selbst nach.\n\nAn der Mühle: Settings → Connectivity → Machine To Machine → Enable Xenia, dann unter Configuration die IP-Adresse von Home Assistant eintragen. Ein Rezept mit aktiviertem GbS verwenden; nach dem Mahlen den Drehknopf drücken und sofort den Bezug starten.\n\nDer Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 s gleich bleibt. Shots bis 10 s oder über 80 s ignoriert die Mühle.",
+        "description": "Home Assistant übernimmt die Rolle der Kaffeemaschine, die die Mühle abfragt (Xenia-Protokoll), und misst jeden Shot mit deiner Waage. Nach dem Shot stellt die Mühle den Mahlgrad selbst nach.\n\nAn der Mühle: Settings → Connectivity → Machine To Machine → Enable Xenia, dann unter Configuration die IP-Adresse von Home Assistant eintragen. Ein Rezept mit aktiviertem GbS verwenden; nach dem Mahlen den Drehknopf drücken und sofort den Bezug starten. Mit Timer-Entität startet die Messung auch, sobald der Timer der Waage losläuft – der Knopf ist dann nicht nötig.\n\nDer Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 s gleich bleibt. Shots bis 10 s oder über 80 s ignoriert die Mühle.",
         "data": {
           "gbs_enabled": "Grind-by-Sync einschalten",
           "gbs_weight_entity": "Gewichtssensor der Waage",

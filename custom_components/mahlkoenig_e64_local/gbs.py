@@ -3,7 +3,8 @@
 Runs a small HTTP server that answers the grinder's Xenia polls (state
 machine in xenia.py) and measures each shot with a weight sensor and,
 optionally, the scale's timer (shot_detector.py). When the grinder's rotary
-knob is pressed the measurement starts; when the shot is over, time and
+knob is pressed, or the scale's timer starts, the measurement starts; when the
+shot is over, time and
 weight are handed to the grinder, which then adjusts its burrs itself.
 
 Only the grinder may talk to the server: requests from other addresses and
@@ -200,9 +201,9 @@ class E64GrindBySync:
     # -- shot measurement --------------------------------------------------------
 
     @callback
-    def _async_shot_started(self) -> None:
+    def _async_shot_started(self, *, timer_running: bool = False) -> None:
         weight = _grams(self.hass.states.get(self.weight_entity))
-        self.detector.start(time.monotonic(), weight)
+        self.detector.start(time.monotonic(), weight, timer_running=timer_running)
         if self._check_unsub is None:
             self._check_unsub = async_track_time_interval(
                 self.hass, self._async_check, CHECK_INTERVAL
@@ -216,10 +217,22 @@ class E64GrindBySync:
 
     @callback
     def _async_scale_changed(self, event: Event[EventStateChangedData]) -> None:
+        state = event.data["new_state"]
         if not self.detector.active:
+            if (
+                event.data["entity_id"] == self.timer_entity
+                and _timer(state)
+                and not _timer(event.data["old_state"])
+                and self.machine.connected
+                and self.machine.phase == "idle"
+            ):
+                # Shot started at the machine without a knob press: the scale
+                # timer marks the start, and the grinder sees "serving".
+                self.machine.start_shot()
+                self._async_shot_started(timer_running=True)
+                self._notify()
             return
         now = time.monotonic()
-        state = event.data["new_state"]
         if event.data["entity_id"] == self.weight_entity:
             shot = self.detector.update_weight(now, _grams(state))
         else:

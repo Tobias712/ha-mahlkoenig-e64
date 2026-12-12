@@ -190,7 +190,7 @@ Grind-by-Sync stellt den Mahlgrad nach jedem Shot anhand von Extraktionszeit und
 2. An der Mühle: *Settings → Connectivity → Machine To Machine → Enable Xenia*, unter *Configuration* die **IP-Adresse von Home Assistant** eintragen. Der Sensor **Grind-by-Sync** wechselt nach wenigen Sekunden auf „Bereit“.
 3. Ein Rezept mit aktiviertem GbS verwenden (blaues Ketten-Symbol).
 
-**Ablauf:** Mahlen → Drehknopf drücken → sofort den Bezug starten. Ab dem Drücken misst die Integration. Der Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 Sekunden lang nicht mehr steigt; diese Wartezeit zählt nicht mit. Gewogen wird ab dem Gewicht beim Drücken (Tara nicht nötig). Kommt nach 2 Minuten kein Ergebnis, wird der Shot als abgebrochen gemeldet und die Mühle verstellt nichts. Shots bis 10 s oder über 80 s ignoriert die Mühle ohnehin.
+**Ablauf:** Mahlen → Drehknopf drücken → sofort den Bezug starten. Ab dem Drücken misst die Integration. Ist ein Timer der Waage eingetragen, reicht es auch, den Bezug einfach an der Maschine zu starten: Sobald der Timer der Waage losläuft (bei der Acaia automatisch beim ersten Tropfen), beginnt die Messung, und die Mühle sieht einen laufenden Bezug. Die Tasse vorher auf die Waage stellen und tarieren lassen. Der Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 Sekunden lang nicht mehr steigt; diese Wartezeit zählt nicht mit. Gewogen wird ab dem Gewicht beim Start; tariert die Waage direkt danach, gilt der neue Wert als null. Kommt nach 2 Minuten kein Ergebnis, wird der Shot als abgebrochen gemeldet und die Mühle verstellt nichts. Shots bis 10 s oder über 80 s ignoriert die Mühle ohnehin.
 
 **Hinweise**
 

@@ -150,3 +150,32 @@ def test_updates_without_start_do_nothing() -> None:
     assert d.update_weight(1.0, 30.0) is None
     assert d.update_timer(1.0, False) is None
     assert d.check(500.0) is None
+
+
+def test_shot_started_by_scale_timer_ends_with_timer() -> None:
+    d = ShotDetector()
+    d.start(0.0, 1.2, timer_running=True)  # timer started with the first drops
+    _pour(d, 0.0, 1.1, 20, base=1.2)
+    shot = d.update_timer(21.4, False)
+    assert shot is not None
+    assert shot.ended_by == "timer"
+    assert shot.duration_s == 21.4
+    assert shot.weight_g == 22.0
+
+
+def test_auto_tare_after_start_becomes_new_zero() -> None:
+    d = ShotDetector()
+    d.start(0.0, 161.8)  # cup not yet tared at the start
+    d.update_weight(0.5, 0.0)  # scale tares itself
+    _pour(d, 0.5, 1.5, 20)
+    shot = d.check(25.0)
+    assert shot is not None
+    assert shot.weight_g == 30.0
+
+
+def test_drop_after_yield_is_not_a_tare() -> None:
+    d = ShotDetector()
+    d.start(0.0, 0.0)
+    _pour(d, 0.0, 1.5, 20)  # 30 g
+    d.update_weight(21.0, -150.0)  # cup lifted
+    assert d.active

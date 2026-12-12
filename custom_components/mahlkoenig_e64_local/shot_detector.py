@@ -1,14 +1,17 @@
 """Detect the end of a shot from a scale in Home Assistant (e.g. an Acaia).
 
 The shot starts when the grinder's rotary knob is pressed (Grind-by-Sync asks
-to start the pump right then). It ends when
+to start the pump right then) or, without a knob press, when the scale's timer
+starts. It ends when
 
 * the scale's timer stops (if a timer entity is used and it ran), or
 * the weight has stopped rising for ``STABLE_S`` seconds after at least
   ``MIN_YIELD_G`` reached the cup. The end time is then the last rise, so the
   waiting time does not count as extraction time.
 
-Weight is measured relative to the weight at the start (cup tared or not).
+Weight is measured relative to the weight at the start (cup tared or not). If
+the scale tares itself right after the start (Acaia auto-tare when the timer
+starts), the lower weight becomes the new zero.
 No Home Assistant imports, so the logic can be tested on its own.
 """
 
@@ -51,14 +54,14 @@ class ShotDetector:
         """A shot is being measured."""
         return self._start is not None
 
-    def start(self, now: float, weight: float | None) -> None:
-        """Knob pressed: begin measuring."""
+    def start(self, now: float, weight: float | None, *, timer_running: bool = False) -> None:
+        """Knob pressed or scale timer started: begin measuring."""
         self._start = now
         self._baseline = weight if weight is not None else 0.0
         self._weight = weight
         self._peak = self._baseline
         self._last_rise = now
-        self._timer_seen = False
+        self._timer_seen = timer_running
 
     def cancel(self) -> None:
         """Stop measuring without a result."""
@@ -69,6 +72,10 @@ class ShotDetector:
         if self._start is None or weight is None:
             return self.check(now)
         self._weight = weight
+        if weight <= self._baseline - RISE_G and self._peak == self._baseline:
+            # Scale tared before anything reached the cup: new zero.
+            self._baseline = self._peak = weight
+            return self.check(now)
         if weight >= self._peak + RISE_G:
             self._peak = weight
             self._last_rise = now
