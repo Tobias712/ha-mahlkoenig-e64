@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from e64local.api import format_fingerprint, parse_device_info, parse_fingerprint
+from e64local.api import (
+    format_fingerprint,
+    normalize_serial,
+    parse_device_info,
+    parse_fingerprint,
+    serial_from_hostname,
+)
 
 SERVICE_PAGE = """<html><body><script>var label = 'S/N';</script>
 <div>E64 family</div>
@@ -40,3 +46,24 @@ def test_fingerprint_roundtrip() -> None:
 def test_fingerprint_wrong_length() -> None:
     with pytest.raises(ValueError):
         parse_fingerprint("AA:BB")
+
+
+@pytest.mark.parametrize(
+    ("hostname", "serial"),
+    [
+        ("hemrohsgA1B2C3", "A1B2C3"),
+        ("hemrohsga1b2c3", "A1B2C3"),  # Home Assistant reports DHCP names in lower case
+        ("hemrohsgA1B2C3.fritz.box", "A1B2C3"),
+        ("hemrohsg", None),
+        ("syncscale", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_serial_from_hostname(hostname, serial):
+    assert serial_from_hostname(hostname) == serial
+
+
+def test_normalize_serial_matches_hostname_spelling():
+    assert normalize_serial(" a1b2c3 ") == serial_from_hostname("hemrohsga1b2c3")
+    assert normalize_serial("") is None

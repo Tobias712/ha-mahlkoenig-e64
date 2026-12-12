@@ -12,8 +12,17 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFl
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir, selector
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
-from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
+from .api import (
+    DeviceInfo,
+    E64AuthError,
+    E64CertificateError,
+    E64Client,
+    E64Error,
+    normalize_serial,
+    serial_from_hostname,
+)
 from .const import (
     CONF_CERT_FINGERPRINT,
     CONF_CONDITION_ENTITY,
@@ -302,6 +311,7 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
+        self._discovered: dict[str, str] = {}
         self._title = ""
         self._current_options: Mapping[str, Any] = {}
         self._mode = TRIGGER_POWER
@@ -317,8 +327,8 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
             except Exception as err:  # noqa: BLE001
                 errors = _errors_for(err)
             else:
-                await self.async_set_unique_id(info.serial or host)
-                self._abort_if_unique_id_configured()
+                await self.async_set_unique_id(normalize_serial(info.serial) or host)
+                self._abort_if_unique_id_configured(updates={CONF_HOST: host})
                 self._data = {
                     CONF_HOST: host,
                     CONF_PASSWORD: password,
@@ -339,6 +349,48 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 schema, {CONF_HOST: user_input[CONF_HOST]} if user_input else None
             ),
+            errors=errors,
+        )
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """Grinder found on the network by its name (hemrohsg<serial>)."""
+        serial = serial_from_hostname(discovery_info.hostname)
+        if serial is None:
+            return self.async_abort(reason="not_supported")
+        await self.async_set_unique_id(serial)
+        # Already set up: follow a changed IP address, then stop.
+        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip})
+        self._discovered = {CONF_HOST: discovery_info.ip, "serial": serial}
+        self.context["title_placeholders"] = {"name": f"E64 WS {serial}"}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm the discovered grinder and ask for the owner password."""
+        host = self._discovered[CONF_HOST]
+        serial = self._discovered["serial"]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            password = user_input.get(CONF_PASSWORD) or None
+            try:
+                info, fingerprint = await _connect(self.hass, host, password, None)
+            except Exception as err:  # noqa: BLE001
+                errors = _errors_for(err)
+            else:
+                if normalize_serial(info.serial) not in (None, serial):
+                    return self.async_abort(reason="wrong_device")
+                self._data = {
+                    CONF_HOST: host,
+                    CONF_PASSWORD: password,
+                    CONF_CERT_FINGERPRINT: fingerprint,
+                }
+                self._title = f"{info.model or 'E64'} {serial}".strip()
+                return await self.async_step_trigger()
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            data_schema=vol.Schema({vol.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR}),
+            description_placeholders={"serial": serial, "host": host},
             errors=errors,
         )
 
@@ -390,7 +442,7 @@ class E64ConfigFlow(_TriggerSteps, ConfigFlow, domain=DOMAIN):
             except Exception as err:  # noqa: BLE001
                 errors = _errors_for(err)
             else:
-                await self.async_set_unique_id(info.serial or host)
+                await self.async_set_unique_id(normalize_serial(info.serial) or host)
                 self._abort_if_unique_id_mismatch(reason="wrong_device")
                 ir.async_delete_issue(self.hass, DOMAIN, f"{ISSUE_CERT_CHANGED}_{entry.entry_id}")
                 return self.async_update_reload_and_abort(

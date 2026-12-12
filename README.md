@@ -70,10 +70,10 @@ Seriennummer, Modell und Firmware stehen in den Geräteinformationen (Firmware w
 
 1. HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/Tobias712/ha-mahlkoenig-e64-local`, Kategorie *Integration*.
 2. „Mahlkönig E64 WS (lokal)“ herunterladen und Home Assistant neu starten.
-3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → Mahlkönig E64 WS (lokal)*.
-4. IP-Adresse und – falls gesetzt – Besitzer-Passwort eingeben, dann den Auslöser wählen.
+3. Home Assistant findet die Mühle selbst: Sie erscheint unter *Einstellungen → Geräte & Dienste* als **Entdeckt**. Auf *Hinzufügen* klicken, das Besitzer-Passwort eingeben (falls gesetzt) und den Auslöser wählen.
+4. Falls die Mühle nicht auftaucht: *Integration hinzufügen → Mahlkönig E64 WS (lokal)* und IP-Adresse oder Netzwerknamen eingeben.
 
-Eine feste IP-Adresse für die Mühle im Router wird empfohlen.
+**Erkennung:** Die Mühle meldet sich im Netz als `hemrohsg` mit angehängter Seriennummer (z. B. `hemrohsg398E15`). Home Assistant erkennt sie daran über DHCP, meist sofort, spätestens wenn die Mühle ihre Adresse neu anfordert (z. B. nach dem Einschalten). Ändert sich die IP-Adresse einer eingerichteten Mühle, wird sie automatisch übernommen; eine feste IP im Router ist deshalb nicht mehr nötig, schadet aber nicht.
 
 ## Sicherheit
 

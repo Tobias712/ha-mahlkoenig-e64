@@ -68,6 +68,24 @@ def _page_text(page: str) -> str:
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
+HOSTNAME_PREFIX = "hemrohsg"
+
+
+def serial_from_hostname(hostname: str | None) -> str | None:
+    """Serial number from the grinder's network name, e.g. hemrohsg398E15 -> 398E15."""
+    if not hostname:
+        return None
+    name = hostname.strip().split(".", 1)[0].lower()
+    if not name.startswith(HOSTNAME_PREFIX) or len(name) == len(HOSTNAME_PREFIX):
+        return None
+    return normalize_serial(name[len(HOSTNAME_PREFIX) :])
+
+
+def normalize_serial(serial: str | None) -> str | None:
+    """Serial in one spelling, so the page and the network name give the same id."""
+    return serial.strip().upper() if serial and serial.strip() else None
+
+
 def parse_device_info(page: str) -> DeviceInfo:
     """Extract serial, model and firmware from the service page HTML."""
     text = _page_text(page)
