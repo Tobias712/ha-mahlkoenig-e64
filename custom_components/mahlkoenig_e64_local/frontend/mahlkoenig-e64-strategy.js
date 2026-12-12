@@ -16,7 +16,7 @@
 
 const DOMAIN = "mahlkoenig_e64_local";
 const STRATEGY = "mahlkoenig-e64";
-const VERSION = "1";
+const VERSION = "2";
 
 const TEXT = {
   de: {
@@ -29,6 +29,7 @@ const TEXT = {
     oclock: "Uhr",
     pending: "Neue Mahlung",
     pendingTail: "Shot-Daten der Waage folgen",
+    refresh: "Jetzt abrufen",
     in: "In (Kaffee)",
     dIn: "Δ In",
     out: "Out (Getränk)",
@@ -70,6 +71,7 @@ const TEXT = {
     oclock: "",
     pending: "New grind",
     pendingTail: "shot data from the scale will follow",
+    refresh: "Fetch now",
     in: "In (coffee)",
     dIn: "Δ In",
     out: "Out (beverage)",
@@ -239,6 +241,18 @@ async function buildView(config, hass) {
     `### ☕ ${t.lastShot} „{{ states('${shotRecipe}') }}“\n` +
     `<small>${t.ground} ${stamp(shotTime)}${pending}</small>`;
 
+  // Shown next to the hint only while shot data are pending: downloads the
+  // grinder database at once (useful when the automatic trigger missed a shot).
+  const refreshTile =
+    e.refresh &&
+    tile(e.refresh, t.refresh, "mdi:database-refresh", {
+      tap_action: { action: "perform-action", perform_action: "button.press", target: { entity_id: e.refresh } },
+      icon_tap_action: { action: "perform-action", perform_action: "button.press", target: { entity_id: e.refresh } },
+      visibility: e.shot_pending ? [{ condition: "state", entity: e.shot_pending, state: "on" }] : undefined,
+      hide_state: true,
+      grid_options: { columns: 12 },
+    });
+
   const warningVisible = e.problem
     ? [{ condition: "state", entity: e.problem, state: "on" }]
     : undefined;
@@ -259,6 +273,7 @@ async function buildView(config, hass) {
           content: shotHeading,
           grid_options: { columns: "full" },
         },
+        refreshTile,
         tile(e.last_shot_dose || e.last_grind_weight, t.in, "mdi:weight-gram"),
         tile(e.last_shot_dose_deviation || e.last_grind_dose_deviation, t.dIn, "mdi:plus-minus-variant"),
         tile(e.last_shot_yield, t.out, "mdi:cup"),

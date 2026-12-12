@@ -259,6 +259,9 @@
     "binary_sensor": {
       "problem": {
         "name": "Warnung"
+      },
+      "shot_pending": {
+        "name": "Shot-Daten ausstehend"
       }
     },
     "event": {
@@ -390,6 +393,19 @@
       "last_shot_disc_distance": {
         "name": "Scheibenabstand letzter Shot"
       }
+    },
+    "button": {
+      "refresh": {
+        "name": "Daten jetzt abrufen"
+      }
+    }
+  },
+  "exceptions": {
+    "refresh_too_soon": {
+      "message": "Der letzte Abruf ist weniger als eine Minute her. Bitte in {seconds} s erneut versuchen."
+    },
+    "refresh_failed": {
+      "message": "Die Mühle war nicht erreichbar. Details stehen im Log."
     }
   }
 }

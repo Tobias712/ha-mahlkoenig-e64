@@ -259,6 +259,9 @@
     "binary_sensor": {
       "problem": {
         "name": "Alert"
+      },
+      "shot_pending": {
+        "name": "Shot data pending"
       }
     },
     "event": {
@@ -390,6 +393,19 @@
       "last_shot_disc_distance": {
         "name": "Disc distance last shot"
       }
+    },
+    "button": {
+      "refresh": {
+        "name": "Fetch data now"
+      }
+    }
+  },
+  "exceptions": {
+    "refresh_too_soon": {
+      "message": "The last download was less than a minute ago. Please try again in {seconds} s."
+    },
+    "refresh_failed": {
+      "message": "The grinder could not be reached. See the log for details."
     }
   }
 }

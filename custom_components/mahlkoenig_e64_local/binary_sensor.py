@@ -23,7 +23,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up binary sensors."""
-    async_add_entities([E64ProblemSensor(entry)])
+    async_add_entities([E64ProblemSensor(entry), E64ShotPendingSensor(entry)])
 
 
 class E64ProblemSensor(E64Entity, BinarySensorEntity):
@@ -44,3 +44,18 @@ class E64ProblemSensor(E64Entity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """List the active alerts."""
         return {"alerts": [a.name for a in self.coordinator.data.active_alerts]}
+
+
+class E64ShotPendingSensor(E64Entity, BinarySensorEntity):
+    """On while the newest grind still waits for its shot data from the scale."""
+
+    _attr_translation_key = "shot_pending"
+    _attr_icon = "mdi:timer-sand"
+
+    def __init__(self, entry: E64ConfigEntry) -> None:
+        super().__init__(entry, "shot_pending")
+
+    @property
+    def is_on(self) -> bool:
+        """Return True if the last grind is newer than the last shot."""
+        return self.coordinator.data.shot_pending

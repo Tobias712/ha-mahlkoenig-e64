@@ -115,7 +115,7 @@ views:
       # device_id: …   nur nötig bei mehreren Mühlen
 ```
 
-Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist), Tageszähler (Warnungen nur, wenn aktiv) und Langzeitstatistik (Mahlungen pro Tag und Woche nach Rezept und Typ, Tagesmittel für Out, Extraktionszeit, Brew Ratio und Scheibenabstand).
+Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist) – ist eine neuere Mahlung da, deren Shot-Daten noch fehlen, erscheinen ein Hinweis und die Schaltfläche **Jetzt abrufen** –, Tageszähler (Warnungen nur, wenn aktiv) und Langzeitstatistik (Mahlungen pro Tag und Woche nach Rezept und Typ, Tagesmittel für Out, Extraktionszeit, Brew Ratio und Scheibenabstand).
 
 ## Entitäten
 
@@ -126,7 +126,8 @@ Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist), Tageszähl
 | Letzter Shot (Sync Scale) | Zeitpunkt der zugehörigen Mahlung*, Out (g), Extraktionszeit (s), Brew Ratio (Out ÷ In), Δ Out und Δ Extraktionszeit zum Rezept |
 | Zähler | Mahlungen heute/gesamt, Shots heute/gesamt, Kaffee gemahlen (kg), **Mahlungen pro Rezeptname und pro Typ** (Double, Single; mit „heute“ und Anteil in %) |
 | Rezept | aktives Rezept (Name; alle Rezepte als Attribut), Rezept In, Rezept Out, Rezept Extraktionszeit, Rezept Mahlgrad, Grind-by-Sync-Empfehlung |
-| Status | Binärsensor „Warnung“, Anzahl aktiver Warnungen, letzter Datenbankabruf |
+| Status | Binärsensor „Warnung“, Binärsensor **„Shot-Daten ausstehend“** (letzte Mahlung neuer als der letzte Shot), Anzahl aktiver Warnungen, letzter Datenbankabruf |
+| Steuerung | Taste **„Daten jetzt abrufen“** – lädt die Datenbank sofort (höchstens einmal pro Minute), z. B. wenn die automatische Erkennung einen Bezug verpasst hat; auch in Automationen nutzbar (`button.press`) |
 
 \* Shots haben in der Datenbank keinen eigenen Zeitstempel.
 
@@ -174,7 +175,7 @@ In einer **Statistik-Diagramm-Karte** lassen sich diese Statistiken auswählen (
 - **„Keine Verbindung zur Mühle“:** Ist die Mühle eingeschaltet und im WLAN (Display)? Stimmt die Adresse? Den genauen Grund schreibt die Integration als Warnung ins Protokoll (*Einstellungen → System → Protokolle*, Suche „mahlkoenig“).
 - **„Anmeldung abgelehnt“:** Besitzer-Passwort prüfen; ohne gesetztes Passwort das Feld leer lassen.
 - **Mühle erscheint nicht als „Entdeckt“:** Mühle aus- und wieder einschalten oder manuell einrichten.
-- **Bezüge an der Kaffeemaschine werden nicht erkannt:** Verlauf des Leistungssensors ansehen und Schwellwert oder Mindestdauer unter *Konfigurieren → Auslöser für den Datenabruf* anpassen; „Letzter Datenabruf“ zeigt, ob ein Abruf stattfand.
+- **Bezüge an der Kaffeemaschine werden nicht erkannt:** Verlauf des Leistungssensors ansehen und Schwellwert oder Mindestdauer unter *Konfigurieren → Auslöser für den Datenabruf* anpassen; „Letzter Datenabruf“ zeigt, ob ein Abruf stattfand. Den fehlenden Shot holt sofort die Taste **„Daten jetzt abrufen“**.
 
 ## Technik
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -179,3 +179,19 @@ def test_last_shot_carries_its_own_grind_data() -> None:
     brew = data.last_brew
     assert (brew.dose_g, brew.target_dose_g, brew.dose_deviation_g) == (9.05, 9.0, 0.05)
     assert (brew.grind_duration_s, brew.disc_distance_um) == (5.0, 109.0)
+
+
+def test_shot_pending() -> None:
+    data = parse_database(build_db())
+    # Fixture: the newest grind (4) has its shot.
+    assert data.shot_pending is False
+    newer = replace(
+        data.recent_grinds[-1], grind_id=5, time=data.recent_grinds[-1].time + timedelta(minutes=3)
+    )
+    data.recent_grinds.append(newer)
+    assert data.shot_pending is True
+    # A failed grind never waits for a shot.
+    data.recent_grinds[-1] = replace(newer, successful=False)
+    assert data.shot_pending is False
+    data.recent_brews.clear()
+    assert data.shot_pending is True

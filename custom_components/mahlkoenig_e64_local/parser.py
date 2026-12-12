@@ -334,6 +334,21 @@ class GrinderData:
         return self.recent_brews[-1] if self.recent_brews else None
 
     @property
+    def shot_pending(self) -> bool:
+        """True if the newest successful grind has no shot data yet.
+
+        The Sync Scale reports a shot only after it ended, so a grind can be
+        newer than the last shot for a while (or for good, without a shot).
+        """
+        grind = next((g for g in reversed(self.recent_grinds) if g.successful), None)
+        if grind is None or grind.time is None:
+            return False
+        brew = self.last_brew
+        if brew is None or brew.grind_time is None:
+            return True
+        return grind.time > brew.grind_time
+
+    @property
     def selected_recipe(self) -> Recipe | None:
         """Recipe currently selected on the grinder."""
         if self.selected_recipe_index is None:

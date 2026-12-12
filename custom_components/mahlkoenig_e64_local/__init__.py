@@ -19,7 +19,12 @@ from .api import E64AuthError, E64CertificateError, E64Client, E64Error
 from .const import CONF_CERT_FINGERPRINT, DOMAIN, ISSUE_CERT_CHANGED
 from .coordinator import E64ConfigEntry, E64Coordinator, E64RuntimeData
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.EVENT,
+    Platform.SENSOR,
+]
 
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)

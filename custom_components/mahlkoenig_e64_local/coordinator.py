@@ -263,6 +263,13 @@ class E64Coordinator(DataUpdateCoordinator[GrinderData]):
         if device and info.firmware and device.sw_version != info.firmware:
             registry.async_update_device(device.id, sw_version=info.firmware)
 
+    def seconds_until_download_allowed(self) -> int:
+        """Seconds until the next download is allowed (0 = now)."""
+        if self.last_download is None:
+            return 0
+        left = (self.last_download + MIN_DOWNLOAD_SPACING - dt_util.utcnow()).total_seconds()
+        return max(0, int(left + 0.999))
+
     @property
     def device_identifier(self) -> str:
         """Identifier used for the device registry."""

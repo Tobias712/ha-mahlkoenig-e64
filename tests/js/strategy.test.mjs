@@ -19,6 +19,8 @@ const keys = ["last_grind_time", "last_grind_weight", "last_grind_dose_deviation
 const entities = Object.fromEntries(keys.map((k) => [`sensor.renamed_${k}`, {
   entity_id: `sensor.renamed_${k}`, device_id: "dev1", platform: "mahlkoenig_e64_local", translation_key: k }]));
 entities["binary_sensor.renamed_problem"] = { entity_id: "binary_sensor.renamed_problem", device_id: "dev1", platform: "mahlkoenig_e64_local", translation_key: "problem" };
+entities["binary_sensor.renamed_shot_pending"] = { entity_id: "binary_sensor.renamed_shot_pending", device_id: "dev1", platform: "mahlkoenig_e64_local", translation_key: "shot_pending" };
+entities["button.renamed_refresh"] = { entity_id: "button.renamed_refresh", device_id: "dev1", platform: "mahlkoenig_e64_local", translation_key: "refresh" };
 entities["sensor.other"] = { entity_id: "sensor.other", device_id: "dev2", platform: "other", translation_key: "shots_today" };
 const hass = (lang) => ({
   locale: { language: lang },
@@ -60,6 +62,10 @@ const none = await buildView({ device_id: "missing" }, hass("de"));
 assert.equal(none.type, "panel");
 
 const dash = await defined["ll-strategy-dashboard-mahlkoenig-e64"].generate({}, hass("de"));
+const refresh = view.sections.flatMap((x) => x.cards).find((c) => c.entity === "button.renamed_refresh");
+assert.ok(refresh, "refresh button next to the hint");
+assert.equal(refresh.tap_action.perform_action, "button.press");
+assert.deepEqual(refresh.visibility, [{ condition: "state", entity: "binary_sensor.renamed_shot_pending", state: "on" }]);
 assert.equal(dash.views[0].strategy.type, "custom:mahlkoenig-e64");
 assert.ok(window.customStrategies.some((s) => s.type === "mahlkoenig-e64"));
 console.log("strategy tests passed");
