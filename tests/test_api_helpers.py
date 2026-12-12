@@ -12,7 +12,7 @@ SERVICE_PAGE = """<html><body><script>var label = 'S/N';</script>
     S/N
 </div>
 <div style="font-size:25px;font-weight: bold;">
-    398E15 </div>
+    A1B2C3 </div>
 <div>MODEL</div><div style="font-weight: bold;"> E64 WS </div>
 <div>FW VERSION</div><div>V01.16 build #24 from 06.08.2026 (custom)</div>
 </body></html>"""
@@ -20,7 +20,7 @@ SERVICE_PAGE = """<html><body><script>var label = 'S/N';</script>
 
 def test_parse_device_info() -> None:
     info = parse_device_info(SERVICE_PAGE)
-    assert info.serial == "398E15"
+    assert info.serial == "A1B2C3"
     assert info.model == "E64 WS"
     assert info.firmware == "V01.16 build #24"
 
