@@ -23,6 +23,23 @@ TO_REDACT = {
 }
 
 
+def _gbs(entry: E64ConfigEntry) -> dict[str, Any] | None:
+    """State of the emulated machine and the last shot."""
+    gbs = entry.runtime_data.gbs
+    if gbs is None:
+        return None
+    shot = gbs.machine.last_shot
+    return {
+        "server_running": gbs.server_running,
+        "port": gbs.port,
+        "grinder_connected": gbs.machine.connected,
+        "phase": gbs.machine.phase,
+        "target_weight_g": gbs.machine.target_weight_g,
+        "last_shot": asdict(shot) if shot else None,
+        "last_detected": asdict(gbs.last_detected) if gbs.last_detected else None,
+    }
+
+
 def _cloud(entry: E64ConfigEntry) -> dict[str, Any] | None:
     """Cloud status without account data: counts and the field names it returned."""
     cloud = entry.runtime_data.cloud
@@ -66,6 +83,7 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": coordinator.last_update_success,
         },
         "cloud": _cloud(entry),
+        "grind_by_sync": _gbs(entry),
         "data": {
             "schema_version": data.schema_version,
             "grinds_total": data.grinds_total,

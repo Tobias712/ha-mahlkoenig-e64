@@ -32,6 +32,10 @@ from .const import (
     CONF_CLOUD_PASSWORD,
     CONF_CLOUD_USERNAME,
     CONF_CONDITION_ENTITY,
+    CONF_GBS_ENABLED,
+    CONF_GBS_PORT,
+    CONF_GBS_TIMER_ENTITY,
+    CONF_GBS_WEIGHT_ENTITY,
     CONF_KNOWN_SEGMENTS,
     CONF_MAC,
     CONF_MAX_OUT_PERCENT,
@@ -45,6 +49,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SEGMENT_NAMES,
     CONF_TRIGGER_MODE,
+    DEFAULT_GBS_PORT,
     DEFAULT_MACHINE_MIN_DURATION,
     DEFAULT_MACHINE_THRESHOLD,
     DEFAULT_MAX_OUT_PERCENT,
@@ -55,6 +60,7 @@ from .const import (
     DEFAULT_SAFETY_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    GBS_OPTION_KEYS,
     ISSUE_CERT_CHANGED,
     ISSUE_CLOUD_AUTH,
     MAX_SAFETY_INTERVAL,
@@ -524,7 +530,49 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to change."""
         return self.async_show_menu(
-            step_id="init", menu_options=["trigger", "recipe_names", "shot_filter", "cloud"]
+            step_id="init",
+            menu_options=["trigger", "recipe_names", "shot_filter", "gbs", "cloud"],
+        )
+
+    async def async_step_gbs(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Grind-by-Sync with a scale in Home Assistant (e.g. Acaia)."""
+        options = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            enabled = bool(user_input.get(CONF_GBS_ENABLED))
+            weight = user_input.get(CONF_GBS_WEIGHT_ENTITY)
+            if enabled and not weight:
+                errors[CONF_GBS_WEIGHT_ENTITY] = "gbs_weight_missing"
+            else:
+                new = {k: v for k, v in options.items() if k not in GBS_OPTION_KEYS}
+                new[CONF_GBS_ENABLED] = enabled
+                if weight:
+                    new[CONF_GBS_WEIGHT_ENTITY] = weight
+                if user_input.get(CONF_GBS_TIMER_ENTITY):
+                    new[CONF_GBS_TIMER_ENTITY] = user_input[CONF_GBS_TIMER_ENTITY]
+                new[CONF_GBS_PORT] = int(user_input.get(CONF_GBS_PORT, DEFAULT_GBS_PORT))
+                return self.async_create_entry(data=new)
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_GBS_ENABLED, default=False): selector.BooleanSelector(),
+                vol.Optional(CONF_GBS_WEIGHT_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor", device_class="weight")
+                ),
+                vol.Optional(CONF_GBS_TIMER_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="binary_sensor")
+                ),
+                vol.Required(CONF_GBS_PORT, default=DEFAULT_GBS_PORT): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1, max=65535, step=1, mode=selector.NumberSelectorMode.BOX
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="gbs",
+            data_schema=self.add_suggested_values_to_schema(schema, dict(options)),
+            errors=errors,
         )
 
     async def async_step_cloud(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -602,6 +650,7 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
                 CONF_MIN_OUT,
                 CONF_MIN_SHOT_TIME,
                 CONF_MAX_OUT_PERCENT,
+                *GBS_OPTION_KEYS,
             )
             if k in self.config_entry.options
         }

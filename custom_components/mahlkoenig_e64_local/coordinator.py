@@ -77,6 +77,7 @@ from .const import (
     TRIGGER_POWER,
 )
 from .detector import Action, SustainedLoadDetector
+from .gbs import E64GrindBySync
 from .history_stats import ShotFilter, build_series, signature
 from .parser import DatabaseError, GrinderData, SchemaError, parse_database
 
@@ -95,6 +96,7 @@ class E64RuntimeData:
     client: E64Client
     coordinator: E64Coordinator
     cloud: E64CloudCoordinator | None = None
+    gbs: E64GrindBySync | None = None
 
 
 type E64ConfigEntry = ConfigEntry[E64RuntimeData]

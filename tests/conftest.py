@@ -30,7 +30,7 @@ if "aiohttp" not in sys.modules:
 package = types.ModuleType(PKG)
 package.__path__ = [str(COMPONENT)]
 sys.modules[PKG] = package
-for name in ("const", "parser", "api", "cloud"):
+for name in ("const", "parser", "api", "cloud", "xenia", "shot_detector"):
     spec = importlib.util.spec_from_file_location(f"{PKG}.{name}", COMPONENT / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[f"{PKG}.{name}"] = module

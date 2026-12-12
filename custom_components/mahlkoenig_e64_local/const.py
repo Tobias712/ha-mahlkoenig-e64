@@ -93,3 +93,18 @@ CONF_CLOUD_PASSWORD: Final = "cloud_password"  # noqa: S105 - config key, not a 
 # Recipes change rarely; a slow poll keeps the load on the cloud low.
 CLOUD_SCAN_INTERVAL: Final = timedelta(minutes=30)
 ISSUE_CLOUD_AUTH: Final = "cloud_auth_failed"
+
+# Optional Grind-by-Sync with a scale in Home Assistant: the integration plays
+# the espresso machine the grinder polls (Xenia protocol, see xenia.py).
+CONF_GBS_ENABLED: Final = "gbs_enabled"
+CONF_GBS_WEIGHT_ENTITY: Final = "gbs_weight_entity"
+CONF_GBS_TIMER_ENTITY: Final = "gbs_timer_entity"
+CONF_GBS_PORT: Final = "gbs_port"
+DEFAULT_GBS_PORT: Final = 80
+GBS_OPTION_KEYS: Final = (
+    CONF_GBS_ENABLED,
+    CONF_GBS_WEIGHT_ENTITY,
+    CONF_GBS_TIMER_ENTITY,
+    CONF_GBS_PORT,
+)
+ISSUE_GBS_PORT: Final = "gbs_port_in_use"

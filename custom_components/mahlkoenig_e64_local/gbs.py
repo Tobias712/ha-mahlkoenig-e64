@@ -1,0 +1,262 @@
+"""Grind-by-Sync with a scale in Home Assistant (Home Assistant side).
+
+Runs a small HTTP server that answers the grinder's Xenia polls (state
+machine in xenia.py) and measures each shot with a weight sensor and,
+optionally, the scale's timer (shot_detector.py). When the grinder's rotary
+knob is pressed the measurement starts; when the shot is over, time and
+weight are handed to the grinder, which then adjusts its burrs itself.
+
+Only the grinder may talk to the server: requests from other addresses and
+from browsers are refused.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+import contextlib
+from datetime import timedelta
+import ipaddress
+import json
+import logging
+import socket
+import time
+from typing import TYPE_CHECKING, Any
+
+from aiohttp import web
+
+from homeassistant.const import CONF_HOST, STATE_ON, UnitOfMass
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+
+from .const import DOMAIN, ISSUE_GBS_PORT
+from .shot_detector import DetectedShot, ShotDetector
+from .xenia import MAX_BODY_BYTES, ReportedShot, XeniaMachine
+
+if TYPE_CHECKING:
+    from .coordinator import E64ConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
+
+CHECK_INTERVAL = timedelta(seconds=1)
+STATUS_INTERVAL = timedelta(seconds=15)
+
+_TO_GRAMS = {UnitOfMass.GRAMS: 1.0, UnitOfMass.KILOGRAMS: 1000.0, UnitOfMass.OUNCES: 28.3495}
+
+
+def _grams(state: Any) -> float | None:
+    if state is None:
+        return None
+    try:
+        value = float(state.state)
+    except (TypeError, ValueError):
+        return None
+    unit = state.attributes.get("unit_of_measurement") or UnitOfMass.GRAMS
+    factor = _TO_GRAMS.get(unit)
+    return value * factor if factor else None
+
+
+def _timer(state: Any) -> bool | None:
+    if state is None or state.state not in ("on", "off"):
+        return None
+    return state.state == STATE_ON
+
+
+class E64GrindBySync:
+    """Emulated machine, HTTP server and shot measurement for one grinder."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: E64ConfigEntry,
+        *,
+        port: int,
+        weight_entity: str,
+        timer_entity: str | None,
+    ) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.port = port
+        self.weight_entity = weight_entity
+        self.timer_entity = timer_entity
+        self.machine = XeniaMachine()
+        self.detector = ShotDetector()
+        self.last_detected: DetectedShot | None = None
+        self.server_running = False
+        self._runner: web.AppRunner | None = None
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._check_unsub: CALLBACK_TYPE | None = None
+        self._listeners: list[Callable[[], None]] = []
+        self._allowed: set[str] = set()
+
+    # -- listeners for entities ----------------------------------------------
+
+    @callback
+    def async_add_listener(self, update: Callable[[], None]) -> CALLBACK_TYPE:
+        """Entities register here to be told about changes."""
+        self._listeners.append(update)
+        return lambda: self._listeners.remove(update)
+
+    @callback
+    def _notify(self) -> None:
+        for update in list(self._listeners):
+            update()
+
+    # -- start / stop ------------------------------------------------------------
+
+    async def _async_resolve_grinder(self) -> None:
+        host = self.entry.data[CONF_HOST]
+        try:
+            self._allowed = {str(ipaddress.ip_address(host))}
+            return
+        except ValueError:
+            pass
+        try:
+            infos = await self.hass.loop.getaddrinfo(host, None, family=socket.AF_INET)
+        except OSError as err:
+            _LOGGER.warning("Cannot resolve grinder address %s: %s", host, err)
+            self._allowed = set()
+            return
+        self._allowed = {info[4][0] for info in infos}
+
+    async def async_start(self) -> None:
+        """Start the server and listen to the scale."""
+        await self._async_resolve_grinder()
+        app = web.Application(client_max_size=MAX_BODY_BYTES)
+        app.router.add_route("*", "/{tail:.*}", self._handle)
+        runner = web.AppRunner(app, access_log=None)
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, "0.0.0.0", self.port).start()  # noqa: S104 - the grinder must reach it
+        except OSError as err:
+            await runner.cleanup()
+            _LOGGER.warning("Grind-by-Sync: port %s not available: %s", self.port, err)
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                f"{ISSUE_GBS_PORT}_{self.entry.entry_id}",
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key=ISSUE_GBS_PORT,
+                translation_placeholders={"title": self.entry.title, "port": str(self.port)},
+            )
+        else:
+            self._runner = runner
+            self.server_running = True
+            ir.async_delete_issue(self.hass, DOMAIN, f"{ISSUE_GBS_PORT}_{self.entry.entry_id}")
+        # Refresh the status sensor now and then: "not connected" has no event of its own.
+        self._unsubs.append(
+            async_track_time_interval(self.hass, lambda _now: self._notify(), STATUS_INTERVAL)
+        )
+        entities = [self.weight_entity] + ([self.timer_entity] if self.timer_entity else [])
+        self._unsubs.append(
+            async_track_state_change_event(self.hass, entities, self._async_scale_changed)
+        )
+
+    async def async_stop(self) -> None:
+        """Stop everything."""
+        self._stop_checks()
+        while self._unsubs:
+            self._unsubs.pop()()
+        if self._runner is not None:
+            await self._runner.cleanup()
+            self._runner = None
+        self.server_running = False
+
+    # -- HTTP --------------------------------------------------------------------
+
+    def _refresh_allowed(self) -> None:
+        """Follow an IP change of the grinder (the coordinator updates the host)."""
+        host = self.entry.data[CONF_HOST]
+        with contextlib.suppress(ValueError):
+            self._allowed.add(str(ipaddress.ip_address(host)))
+
+    async def _handle(self, request: web.Request) -> web.Response:
+        self._refresh_allowed()
+        if request.remote not in self._allowed:
+            return web.Response(status=403)
+        if "Origin" in request.headers or "Sec-Fetch-Site" in request.headers:
+            return web.Response(status=403)
+        try:
+            raw = await request.read()
+        except web.HTTPRequestEntityTooLarge:
+            return web.Response(status=413)
+        body: dict[str, Any] | None = None
+        if raw:
+            try:
+                parsed = json.loads(raw.decode("utf-8", errors="replace"))
+            except json.JSONDecodeError:
+                parsed = None
+            body = parsed if isinstance(parsed, dict) else None
+        was_connected = self.machine.connected
+        phase_before = self.machine.phase
+        answer = self.machine.handle(request.method, request.path, body)
+        if self.machine.phase == "running" and phase_before != "running":
+            self._async_shot_started()
+        if not was_connected or self.machine.phase != phase_before:
+            self._notify()
+        return web.json_response(answer)
+
+    # -- shot measurement --------------------------------------------------------
+
+    @callback
+    def _async_shot_started(self) -> None:
+        weight = _grams(self.hass.states.get(self.weight_entity))
+        self.detector.start(time.monotonic(), weight)
+        if self._check_unsub is None:
+            self._check_unsub = async_track_time_interval(
+                self.hass, self._async_check, CHECK_INTERVAL
+            )
+        _LOGGER.debug("Grind-by-Sync shot started (scale %s g)", weight)
+
+    def _stop_checks(self) -> None:
+        if self._check_unsub is not None:
+            self._check_unsub()
+            self._check_unsub = None
+
+    @callback
+    def _async_scale_changed(self, event: Event[EventStateChangedData]) -> None:
+        if not self.detector.active:
+            return
+        now = time.monotonic()
+        state = event.data["new_state"]
+        if event.data["entity_id"] == self.weight_entity:
+            shot = self.detector.update_weight(now, _grams(state))
+        else:
+            shot = self.detector.update_timer(now, _timer(state))
+        if shot:
+            self._async_finish(shot)
+
+    @callback
+    def _async_check(self, _now: Any) -> None:
+        if self.machine.phase != "running":
+            # Shot ended on the grinder side (timeout) or was never measured.
+            self.detector.cancel()
+            self._stop_checks()
+            self._notify()
+            return
+        shot = self.detector.check(time.monotonic())
+        if shot:
+            self._async_finish(shot)
+
+    @callback
+    def _async_finish(self, shot: DetectedShot) -> None:
+        self._stop_checks()
+        self.last_detected = shot
+        if shot.ended_by == "timeout":
+            reported = self.machine.abort_shot()
+        else:
+            reported = self.machine.report_shot(shot.duration_s, shot.weight_g)
+        _LOGGER.debug("Grind-by-Sync shot reported: %s (%s)", reported, shot.ended_by)
+        self._notify()
+
+    @callback
+    def async_abort(self) -> ReportedShot | None:
+        """Abort a running shot by hand (grinder does not adjust)."""
+        if self.machine.phase != "running":
+            return None
+        self.detector.cancel()
+        self._stop_checks()
+        shot = self.machine.abort_shot()
+        self._notify()
+        return shot

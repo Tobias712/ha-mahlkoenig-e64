@@ -7,6 +7,10 @@
 endpoint paths, request bodies, field names and the login flow. The code was
 rewritten and reduced to read-only access.
 
+`xenia.py` follows the Grind-by-Sync machine emulation of the same project
+(`gbs_server.py`): request paths, JSON keys and status codes. The code was
+rewritten.
+
 ```
 MIT License
 

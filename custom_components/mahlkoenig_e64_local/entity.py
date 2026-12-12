@@ -11,7 +11,7 @@ from .const import DOMAIN, MANUFACTURER
 from .coordinator import E64ConfigEntry, E64Coordinator
 
 
-def _device_info(entry: E64ConfigEntry) -> DeviceInfo:
+def device_info(entry: E64ConfigEntry) -> DeviceInfo:
     coordinator = entry.runtime_data.coordinator
     info = coordinator.device_info
     return DeviceInfo(
@@ -34,7 +34,7 @@ class E64Entity(CoordinatorEntity[E64Coordinator]):
         coordinator = entry.runtime_data.coordinator
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.device_identifier}_{key}"
-        self._attr_device_info = _device_info(entry)
+        self._attr_device_info = device_info(entry)
 
 
 class E64CloudEntity(CoordinatorEntity[E64CloudCoordinator]):
@@ -45,4 +45,4 @@ class E64CloudEntity(CoordinatorEntity[E64CloudCoordinator]):
     def __init__(self, entry: E64ConfigEntry, cloud: E64CloudCoordinator, key: str) -> None:
         super().__init__(cloud)
         self._attr_unique_id = f"{entry.runtime_data.coordinator.device_identifier}_{key}"
-        self._attr_device_info = _device_info(entry)
+        self._attr_device_info = device_info(entry)

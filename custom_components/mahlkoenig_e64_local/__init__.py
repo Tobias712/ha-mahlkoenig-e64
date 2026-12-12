@@ -23,10 +23,16 @@ from .const import (
     CONF_CERT_FINGERPRINT,
     CONF_CLOUD_PASSWORD,
     CONF_CLOUD_USERNAME,
+    CONF_GBS_ENABLED,
+    CONF_GBS_PORT,
+    CONF_GBS_TIMER_ENTITY,
+    CONF_GBS_WEIGHT_ENTITY,
+    DEFAULT_GBS_PORT,
     DOMAIN,
     ISSUE_CERT_CHANGED,
 )
 from .coordinator import E64ConfigEntry, E64Coordinator, E64RuntimeData
+from .gbs import E64GrindBySync
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -121,6 +127,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> bool:
         )
         await cloud.async_refresh()
         entry.runtime_data.cloud = cloud
+    if entry.options.get(CONF_GBS_ENABLED) and entry.options.get(CONF_GBS_WEIGHT_ENTITY):
+        gbs = E64GrindBySync(
+            hass,
+            entry,
+            port=int(entry.options.get(CONF_GBS_PORT, DEFAULT_GBS_PORT)),
+            weight_entity=entry.options[CONF_GBS_WEIGHT_ENTITY],
+            timer_entity=entry.options.get(CONF_GBS_TIMER_ENTITY) or None,
+        )
+        await gbs.async_start()
+        entry.runtime_data.gbs = gbs
     coordinator.async_setup_triggers()
     entry.async_on_unload(coordinator.async_stop_triggers)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -131,6 +147,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> bool
     """Unload a config entry."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        if entry.runtime_data.gbs is not None:
+            await entry.runtime_data.gbs.async_stop()
         await entry.runtime_data.session.close()
     return unloaded
 

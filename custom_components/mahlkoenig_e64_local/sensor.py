@@ -22,7 +22,8 @@ from homeassistant.util import slugify
 from .cloud import CloudSlot
 from .const import DOMAIN
 from .coordinator import E64ConfigEntry
-from .entity import E64CloudEntity, E64Entity
+from .entity import E64CloudEntity, E64Entity, device_info
+from .gbs import E64GrindBySync
 from .parser import GrinderData, type_label
 
 PARALLEL_UPDATES = 0
@@ -379,12 +380,21 @@ async def async_setup_entry(
         if named or data.is_current(group):
             entities.append(E64RecipeGroupSensor(entry, group, named))
     entities.extend(E64RecipeTypeSensor(entry, rtype) for rtype in sorted(data.type_usage))
-    if entry.runtime_data.cloud is not None:
-        entities.append(E64CloudRecipesSensor(entry, entry.runtime_data.cloud))
-    else:
-        # Cloud switched off: drop its sensor instead of leaving it unavailable.
-        registry = er.async_get(hass)
-        unique_id = f"{entry.runtime_data.coordinator.device_identifier}_cloud_recipes"
+    optional: dict[str, SensorEntity | None] = {
+        "cloud_recipes": E64CloudRecipesSensor(entry, entry.runtime_data.cloud)
+        if entry.runtime_data.cloud is not None
+        else None,
+        "grind_by_sync": E64GbsSensor(entry, entry.runtime_data.gbs)
+        if entry.runtime_data.gbs is not None
+        else None,
+    }
+    registry = er.async_get(hass)
+    for key, entity in optional.items():
+        if entity is not None:
+            entities.append(entity)
+            continue
+        # Feature switched off: drop its sensor instead of leaving it unavailable.
+        unique_id = f"{entry.runtime_data.coordinator.device_identifier}_{key}"
         if entity_id := registry.async_get_entity_id("sensor", DOMAIN, unique_id):
             registry.async_remove(entity_id)
     _remove_stale_recipe_sensors(hass, entry, {e.unique_id for e in entities})
@@ -592,4 +602,60 @@ class E64CloudRecipesSensor(E64CloudEntity, SensorEntity):
             "slots": [_slot_attrs(s) for s in data.slots],
             "recipes_in_account": len(data.recipes),
             "cloud_device_name": data.device_name,
+        }
+
+
+GBS_STATES = ["not_connected", "ready", "running", "finishing"]
+
+
+class E64GbsSensor(SensorEntity):
+    """Grind-by-Sync with a scale in Home Assistant: state of the emulated machine.
+
+    not_connected: the grinder does not poll (Xenia off or wrong address),
+    ready: waiting for the rotary knob, running: shot is being measured,
+    finishing: shot handed to the grinder. The last shot is in the attributes.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "grind_by_sync"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = GBS_STATES
+
+    def __init__(self, entry: E64ConfigEntry, gbs: E64GrindBySync) -> None:
+        self._gbs = gbs
+        self._attr_unique_id = f"{entry.runtime_data.coordinator.device_identifier}_grind_by_sync"
+        self._attr_device_info = device_info(entry)
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the machine."""
+        self.async_on_remove(self._gbs.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> str:
+        """Machine state."""
+        machine = self._gbs.machine
+        if not machine.connected:
+            return "not_connected"
+        phase = machine.phase
+        return "ready" if phase == "idle" else phase
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Server, scale and the last shot handed to the grinder."""
+        gbs = self._gbs
+        shot = gbs.machine.last_shot
+        detected = gbs.last_detected
+        return {
+            "server_running": gbs.server_running,
+            "port": gbs.port,
+            "weight_entity": gbs.weight_entity,
+            "timer_entity": gbs.timer_entity,
+            "target_weight_g": gbs.machine.target_weight_g,
+            "last_shot_time": shot.reported_at.isoformat() if shot else None,
+            "last_shot_duration_s": shot.duration_s if shot else None,
+            "last_shot_weight_g": shot.weight_g if shot else None,
+            "last_shot_aborted": shot.aborted if shot else None,
+            "last_shot_accepted": shot.accepted_by_grinder if shot else None,
+            "last_shot_ended_by": detected.ended_by if detected else None,
         }

@@ -12,6 +12,7 @@ Die Mühle bietet auf ihrer Service-Webseite (`https://<ip>/`) einen Datenbank-E
 - Warnungen der Mühle, gewähltes Rezept, Mahlgrad
 - Automatische Erkennung der Mühle im Netz
 - Abruf nur, wenn wirklich gemahlen wurde – erkannt über einen Zwischenstecker an der **Mühle** oder an der **Kaffeemaschine**, über einen Bewegungsmelder oder ein festes Intervall
+- Optional: **Grind-by-Sync mit einer Waage in Home Assistant** (z. B. Acaia) statt der Sync Scale, komplett lokal (siehe [Grind-by-Sync mit Waage](#grind-by-sync-mit-waage-optional))
 - Optional: Rezepte und Plätze aus der Mahlkönig-Sync-Cloud (nur lesend, siehe [Mahlkönig-Cloud](#mahlkönig-cloud-optional-nur-lesend))
 
 > Nicht von Mahlkönig / Hemro. Getestet mit Firmware V01.16 build #24 (Datenbankversion 31). Nutzung auf eigenes Risiko.
@@ -168,6 +169,25 @@ Home Assistant zeichnet Sensorwerte erst ab der Einrichtung auf. Die Datenbank d
 In einer **Statistik-Diagramm-Karte** lassen sich diese Statistiken auswählen (Suche nach dem Namen der Mühle), z. B. mit Zeitraum „Woche“ und Statistikart „Änderung“ für Mahlungen pro Woche. Mahlungen ohne Zeitstempel (bei den allerersten Einträgen beobachtet) fehlen in der Statistik.
 
 **Shot-Filter:** Die Sync Scale zeichnet auch abgebrochene Bezüge, Spülungen oder eine weiterlaufende Waage auf und markiert sie trotzdem als gültig. Damit Mittelwerte und Shot-Zahlen aussagekräftig bleiben, zählt ein Shot in der Statistik nur, wenn er mindestens **15 g Out** hat, mindestens **10 s** lief und höchstens **200 % des Rezept-Out** erreicht. Die Grenzen lassen sich unter *Konfigurieren → Statistik: Shot-Filter* ändern (0 % = keine Obergrenze); die Statistik wird danach neu berechnet. Im getesteten Setup fielen so 22 von 108 Shots heraus. Die Sensoren „Letzter Shot“ und „Shots heute/gesamt“ zeigen weiterhin jeden Shot.
+
+## Grind-by-Sync mit Waage (optional)
+
+Grind-by-Sync stellt den Mahlgrad nach jedem Shot anhand von Extraktionszeit und Gewicht nach. Normalerweise liefert diese Werte die Sync Scale (über die Mahlkönig-Cloud) oder eine Xenia-Maschine. Die Integration kann stattdessen **selbst die Kaffeemaschine spielen** und den Shot mit einer beliebigen Waage messen, die in Home Assistant einen Gewichtssensor hat – etwa der Acaia-Integration. Alles bleibt im Heimnetz.
+
+**Einrichten**
+
+1. *Konfigurieren → Grind-by-Sync mit Waage*: einschalten, Gewichtssensor der Waage wählen, optional ihren Timer (bei der Acaia „Timer läuft“).
+2. An der Mühle: *Settings → Connectivity → Machine To Machine → Enable Xenia*, unter *Configuration* die **IP-Adresse von Home Assistant** eintragen. Der Sensor **Grind-by-Sync** wechselt nach wenigen Sekunden auf „Bereit“.
+3. Ein Rezept mit aktiviertem GbS verwenden (blaues Ketten-Symbol).
+
+**Ablauf:** Mahlen → Drehknopf drücken → sofort den Bezug starten. Ab dem Drücken misst die Integration. Der Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 Sekunden lang nicht mehr steigt; diese Wartezeit zählt nicht mit. Gewogen wird ab dem Gewicht beim Drücken (Tara nicht nötig). Kommt nach 2 Minuten kein Ergebnis, wird der Shot als abgebrochen gemeldet und die Mühle verstellt nichts. Shots bis 10 s oder über 80 s ignoriert die Mühle ohnehin.
+
+**Hinweise**
+
+- Die Mühle fragt immer **Port 80** von Home Assistant ab (HTTP, alle 2 s). Ist Port 80 belegt, meldet die Integration das in den Reparaturen. Der Server antwortet nur der Mühle (IP-Adresse aus der Einrichtung) und keinen Browsern.
+- Ob Xenia und die Sync Scale gleichzeitig nutzbar sind, ist nicht geprüft.
+- Die Waage braucht eine stabile Bluetooth-Verbindung zu Home Assistant (ggf. über einen Bluetooth-Proxy in der Nähe).
+- Protokoll nach [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT) und [gbs-anywhere](https://github.com/Skamba/gbs-anywhere).
 
 ## Mahlkönig-Cloud (optional, nur lesend)
 
