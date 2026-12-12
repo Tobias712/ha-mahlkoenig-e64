@@ -75,7 +75,7 @@ Für alle, deren Mühle keinen eigenen Zwischenstecker hat, deren Siebträgermas
 | Leistungssensor | – | Sensor des Zwischensteckers der Kaffeemaschine |
 | Schwellwert | 100 W | deutlich über Standby, unter der Heizleistung |
 | Mindestdauer | 40 s | länger als ein Warmhalte-Impuls, kürzer als das Nachheizen |
-| Bedingung | Präsenzmelder in der Küche | verhindert Abrufe, wenn die Maschine automatisch eingeschaltet wird |
+| Bedingung (optional) | Präsenzmelder in der Küche | verhindert Abrufe, wenn die Maschine automatisch eingeschaltet wird; alternativ Bewegungsmelder, Küchenlicht oder ein Schalter (siehe unten) |
 
 **Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s):
 
@@ -88,6 +88,16 @@ Für alle, deren Mühle keinen eigenen Zwischenstecker hat, deren Siebträgermas
 | Milchschäumen, Heißwasser | längeres Nachheizen | Abruf |
 
 **Eigene Werte finden:** In Home Assistant den Leistungssensor der Maschine öffnen und den Verlauf eines Vormittags ansehen. Die Mindestdauer sollte länger sein als die längsten Warmhalte-Impulse und kürzer als das kürzeste Nachheizen nach einem Bezug – am besten den Verlauf nachmittags bei heißer Maschine und nach einem Single prüfen, dort ist das Nachheizen am kürzesten; der Schwellwert knapp über dem Standby-Verbrauch liegen. Meldet der Zwischenstecker seltener als alle 10–20 s, die Mindestdauer eher großzügig wählen.
+
+**Bedingung:** Als Bedingung lässt sich jede Entität mit Zustand an/aus wählen: ein **Anwesenheits- oder Präsenzmelder**, ein **Bewegungsmelder**, ein **Licht** (z. B. das Küchenlicht), ein **Schalter** oder ein **Eingabe-Boolean** (Helfer). Die Integration reagiert dann nur, solange diese Entität an ist oder in den letzten 5 Minuten an war. Typische Beispiele:
+
+| Bedingung | Wirkung |
+|---|---|
+| Präsenzmelder in der Küche | kein Abruf, wenn die Maschine morgens per Zeitplan aufheizt und niemand in der Küche ist |
+| Küchenlicht | Abruf nur, wenn jemand in der Küche Licht gemacht hat |
+| Eingabe-Boolean „Kaffeemodus“ | volle Kontrolle, z. B. per Automation oder Dashboard-Schalter |
+
+Ohne Bedingung reagiert die Integration auf jedes längere Heizen.
 
 **Grenzen:** Aufheizen, Milchschäumen und Heißwasser lösen zusätzliche Abrufe aus. Das ist unschädlich und kostet nur wenige Abrufe am Tag. Bei einem Espresso direkt nach dem Einschalten fallen Aufheizen und Bezug zusammen; das Sicherheitsintervall oder der nächste Bezug holen ihn dann nach.
 
