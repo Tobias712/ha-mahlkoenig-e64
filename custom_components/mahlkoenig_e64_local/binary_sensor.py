@@ -1,0 +1,46 @@
+"""Binary sensors for the Mahlkönig E64 WS (local) integration."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .coordinator import E64ConfigEntry
+from .entity import E64Entity
+
+PARALLEL_UPDATES = 0
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: E64ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up binary sensors."""
+    async_add_entities([E64ProblemSensor(entry)])
+
+
+class E64ProblemSensor(E64Entity, BinarySensorEntity):
+    """On while the grinder reports an active alert."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_translation_key = "problem"
+
+    def __init__(self, entry: E64ConfigEntry) -> None:
+        super().__init__(entry, "problem")
+
+    @property
+    def is_on(self) -> bool:
+        """Return True if any alert is active."""
+        return bool(self.coordinator.data.active_alerts)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """List the active alerts."""
+        return {"alerts": [a.name for a in self.coordinator.data.active_alerts]}

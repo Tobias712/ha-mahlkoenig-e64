@@ -1,0 +1,116 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mahlkönig E64 WS",
+        "description": "Enter the IP address of the grinder and, if set, the owner password.",
+        "data": {
+          "host": "Host / IP address",
+          "password": "Owner password"
+        },
+        "data_description": {
+          "host": "For example 192.168.178.50. A fixed IP in your router is recommended.",
+          "password": "Leave empty if no owner password is set on the grinder."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "The grinder rejected the login. Enter the current owner password.",
+        "data": {
+          "password": "Owner password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the grinder.",
+      "invalid_auth": "Login rejected – check the password.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This grinder is already configured.",
+      "reauth_successful": "Re-authentication successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Polling interval"
+        },
+        "data_description": {
+          "scan_interval": "How often the database is downloaded from the grinder (seconds)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "problem": {
+        "name": "Alert"
+      }
+    },
+    "sensor": {
+      "last_grind_time": {
+        "name": "Last grind"
+      },
+      "last_grind_weight": {
+        "name": "Last grind weight"
+      },
+      "last_grind_duration": {
+        "name": "Last grind duration"
+      },
+      "last_grind_disc_distance": {
+        "name": "Last grind disc distance"
+      },
+      "last_shot_time": {
+        "name": "Last shot"
+      },
+      "last_shot_yield": {
+        "name": "Last shot yield"
+      },
+      "last_shot_duration": {
+        "name": "Last shot time"
+      },
+      "last_shot_ratio": {
+        "name": "Last shot brew ratio"
+      },
+      "grinds_today": {
+        "name": "Grinds today"
+      },
+      "shots_today": {
+        "name": "Shots today"
+      },
+      "grinds_total": {
+        "name": "Grinds total"
+      },
+      "shots_total": {
+        "name": "Shots total"
+      },
+      "total_ground": {
+        "name": "Total ground"
+      },
+      "selected_recipe": {
+        "name": "Selected recipe"
+      },
+      "recipe_dose": {
+        "name": "Recipe dose"
+      },
+      "recipe_target_yield": {
+        "name": "Recipe target yield"
+      },
+      "recipe_target_time": {
+        "name": "Recipe target time"
+      },
+      "recipe_coarseness": {
+        "name": "Recipe grind setting"
+      },
+      "predicted_grind_size": {
+        "name": "Predicted grind size (GbS)"
+      },
+      "active_alerts": {
+        "name": "Active alerts"
+      }
+    }
+  }
+}

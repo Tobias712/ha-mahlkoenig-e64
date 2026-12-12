@@ -1,0 +1,8 @@
+# Grinder database exports contain secrets (Wi-Fi password) - never commit them
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+__pycache__/
+*.pyc
+.venv/

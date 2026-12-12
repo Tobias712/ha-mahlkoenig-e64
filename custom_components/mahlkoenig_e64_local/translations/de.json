@@ -1,0 +1,116 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mahlkönig E64 WS",
+        "description": "IP-Adresse der Mühle und – falls gesetzt – das Besitzer-Passwort eingeben.",
+        "data": {
+          "host": "Host / IP-Adresse",
+          "password": "Besitzer-Passwort"
+        },
+        "data_description": {
+          "host": "Zum Beispiel 192.168.178.50. Eine feste IP im Router wird empfohlen.",
+          "password": "Leer lassen, wenn an der Mühle kein Besitzer-Passwort gesetzt ist."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Die Mühle hat die Anmeldung abgelehnt. Bitte das aktuelle Besitzer-Passwort eingeben.",
+        "data": {
+          "password": "Besitzer-Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine Verbindung zur Mühle.",
+      "invalid_auth": "Anmeldung abgelehnt – Passwort prüfen.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "already_configured": "Diese Mühle ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Anmeldung erfolgreich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "scan_interval": "Abfrageintervall"
+        },
+        "data_description": {
+          "scan_interval": "Wie oft die Datenbank von der Mühle geladen wird (Sekunden)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "problem": {
+        "name": "Warnung"
+      }
+    },
+    "sensor": {
+      "last_grind_time": {
+        "name": "Letzter Mahlvorgang"
+      },
+      "last_grind_weight": {
+        "name": "Mahlgewicht letzter Vorgang"
+      },
+      "last_grind_duration": {
+        "name": "Mahldauer letzter Vorgang"
+      },
+      "last_grind_disc_distance": {
+        "name": "Mahlscheibenabstand letzter Vorgang"
+      },
+      "last_shot_time": {
+        "name": "Letzter Shot"
+      },
+      "last_shot_yield": {
+        "name": "Ausbeute letzter Shot"
+      },
+      "last_shot_duration": {
+        "name": "Brühzeit letzter Shot"
+      },
+      "last_shot_ratio": {
+        "name": "Brühverhältnis letzter Shot"
+      },
+      "grinds_today": {
+        "name": "Mahlvorgänge heute"
+      },
+      "shots_today": {
+        "name": "Shots heute"
+      },
+      "grinds_total": {
+        "name": "Mahlvorgänge gesamt"
+      },
+      "shots_total": {
+        "name": "Shots gesamt"
+      },
+      "total_ground": {
+        "name": "Gesamt gemahlen"
+      },
+      "selected_recipe": {
+        "name": "Gewähltes Rezept"
+      },
+      "recipe_dose": {
+        "name": "Rezept Dosis"
+      },
+      "recipe_target_yield": {
+        "name": "Rezept Zielausbeute"
+      },
+      "recipe_target_time": {
+        "name": "Rezept Zielbrühzeit"
+      },
+      "recipe_coarseness": {
+        "name": "Rezept Mahlgrad"
+      },
+      "predicted_grind_size": {
+        "name": "Vorhergesagte Mahlgröße (GbS)"
+      },
+      "active_alerts": {
+        "name": "Aktive Warnungen"
+      }
+    }
+  }
+}

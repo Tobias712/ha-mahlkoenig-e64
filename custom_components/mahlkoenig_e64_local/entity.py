@@ -1,0 +1,31 @@
+"""Base entity for the Mahlkönig E64 WS (local) integration."""
+
+from __future__ import annotations
+
+from homeassistant.const import CONF_HOST
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DOMAIN, MANUFACTURER
+from .coordinator import E64ConfigEntry, E64Coordinator
+
+
+class E64Entity(CoordinatorEntity[E64Coordinator]):
+    """Common device info and unique id handling."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, entry: E64ConfigEntry, key: str) -> None:
+        super().__init__(entry.runtime_data.coordinator)
+        info = entry.runtime_data.device_info
+        base_id = entry.unique_id or entry.entry_id
+        self._attr_unique_id = f"{base_id}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, base_id)},
+            manufacturer=MANUFACTURER,
+            model=info.model or "E64",
+            serial_number=info.serial,
+            sw_version=info.firmware,
+            name=f"{MANUFACTURER} {info.model or 'E64'}",
+            configuration_url=f"https://{entry.data[CONF_HOST]}/",
+        )
