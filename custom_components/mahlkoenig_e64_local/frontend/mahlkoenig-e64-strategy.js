@@ -30,6 +30,7 @@ const TEXT = {
     pending: "Neue Mahlung",
     pendingTail: "Shot-Daten der Waage folgen",
     refresh: "Jetzt abrufen",
+    noTargets: "Kein Platz gewählt – keine Sollwerte",
     noGbs: "ohne Grind-by-Sync, daher keine Shot-Daten",
     in: "In (Kaffee)",
     dIn: "Δ In",
@@ -73,6 +74,7 @@ const TEXT = {
     pending: "New grind",
     pendingTail: "shot data from the scale will follow",
     refresh: "Fetch now",
+    noTargets: "No slot selected – no targets",
     noGbs: "without Grind-by-Sync, so no shot data",
     in: "In (coffee)",
     dIn: "Δ In",
@@ -220,11 +222,13 @@ async function buildView(config, hass) {
     `{{ (states('${entity}') | float(0) | round(${digits}) | string).replace('.', ',') }}`;
   const recipeLine = e.selected_recipe
     ? `### ☕ ${t.currentRecipe}: {{ states('${e.selected_recipe}') }}\n` +
+      // No slot selected (e.g. portafilter detection): no targets to show.
+      `{% if not has_value('${e.recipe_dose}') %}<small>${t.noTargets}</small>{% else %}` +
       `{% set dose = states('${e.recipe_dose}') | float(0) %}{% set out = states('${e.recipe_target_yield}') | float(0) %}` +
       `**In** ${fmt(e.recipe_dose, 1)} g  ·  **Out** ${fmt(e.recipe_target_yield, 1)} g  ·  ` +
       `**Ratio** 1:{{ ((out / dose) if dose else 0) | round(1) | string | replace('.', ',') }}  ·  ` +
       `**${t.time}** {{ states('${e.recipe_target_time}') | float(0) | round(0) | int }} s  ·  ` +
-      `**${t.grindSetting}** {{ states('${e.recipe_coarseness}') }}`
+      `**${t.grindSetting}** {{ states('${e.recipe_coarseness}') }}{% endif %}`
     : null;
   // Everything in "last shot" belongs to that shot and its own grind. A newer
   // grind whose shot data has not arrived yet is only mentioned.
