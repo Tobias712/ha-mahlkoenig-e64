@@ -11,6 +11,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .alerts import describe, highest_urgency, urgency_label
 from .coordinator import E64ConfigEntry
 from .entity import E64Entity
 
@@ -43,7 +44,18 @@ class E64ProblemSensor(E64Entity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """List the active alerts."""
-        return {"alerts": [a.name for a in self.coordinator.data.active_alerts]}
+        names = [a.name for a in self.coordinator.data.active_alerts]
+        language = self.hass.config.language
+        urgency = highest_urgency(names)
+        return {
+            "alerts": names,
+            "messages": [
+                f"{d['title']}: {d['hint']}" if d["hint"] else d["title"]
+                for d in (describe(n, language) for n in names)
+            ],
+            "highest_urgency": urgency,
+            "highest_urgency_label": urgency_label(urgency, language),
+        }
 
 
 class E64ShotPendingSensor(E64Entity, BinarySensorEntity):

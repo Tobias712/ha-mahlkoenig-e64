@@ -19,6 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import slugify
 
+from .alerts import describe, highest_urgency, urgency_label
 from .cloud import CloudSlot
 from .const import DOMAIN
 from .coordinator import E64ConfigEntry
@@ -33,12 +34,33 @@ UNIT_MICROMETER = "µm"
 type Value = float | int | str | datetime | None
 
 
+def _alert_attrs(data: GrinderData, language: str) -> dict[str, Any]:
+    """Active alerts with readable text and urgency."""
+    names = [a.name for a in data.active_alerts]
+    urgency = highest_urgency(names)
+    return {
+        "alerts": [
+            {
+                **describe(a.name, language),
+                "urgency_label": urgency_label(describe(a.name, language)["urgency"], language),
+                "since": a.since.isoformat() if a.since else None,
+            }
+            for a in data.active_alerts
+        ],
+        "highest_urgency": urgency,
+        "highest_urgency_label": urgency_label(urgency, language),
+        "message": "; ".join(describe(n, language)["title"] for n in names) or None,
+    }
+
+
 @dataclass(frozen=True, kw_only=True)
 class E64SensorDescription(SensorEntityDescription):
     """Describe a sensor."""
 
     value_fn: Callable[[GrinderData], Value]
     attrs_fn: Callable[[GrinderData], dict[str, Any] | None] = lambda _: None
+    # Attributes that need Home Assistant's language (texts for the user).
+    attrs_lang_fn: Callable[[GrinderData, str], dict[str, Any] | None] | None = None
 
 
 def _grind(fn: Callable[[Any], Value]) -> Callable[[GrinderData], Value]:
@@ -353,12 +375,7 @@ SENSORS: tuple[E64SensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: len(d.active_alerts),
-        attrs_fn=lambda d: {
-            "alerts": [
-                {"name": a.name, "since": a.since.isoformat() if a.since else None}
-                for a in d.active_alerts
-            ]
-        },
+        attrs_lang_fn=lambda d, lang: _alert_attrs(d, lang),
     ),
 )
 
@@ -437,7 +454,10 @@ class E64Sensor(E64Entity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return extra attributes."""
-        return self.entity_description.attrs_fn(self.coordinator.data)
+        description = self.entity_description
+        if description.attrs_lang_fn is not None:
+            return description.attrs_lang_fn(self.coordinator.data, self.hass.config.language)
+        return description.attrs_fn(self.coordinator.data)
 
 
 class E64LastDownloadSensor(E64Entity, SensorEntity):

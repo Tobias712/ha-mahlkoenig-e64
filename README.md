@@ -106,10 +106,10 @@ It shows the current recipe, the last shot with deviations, today's counters and
 | Last grind | time, recipe, dose in (g), Δ to target, grind time, disc distance (µm) |
 | Last shot (Sync Scale) | yield out (g), extraction time (s), brew ratio, Δ to recipe |
 | Counters | grinds and shots today/total, coffee ground (kg), grinds per recipe and per type |
-| Recipe | active recipe, dose, yield, time, grind setting, GbS recommendation |
+| Recipe | active recipe, dose, yield, time, grind setting (setpoint), GbS next grind setting |
 | Grind-by-Sync | state (not connected, ready, running, finishing), target yield, last shot sent to the grinder |
 | Cloud (optional) | cloud recipes per slot |
-| Status / control | warning, pending shot data, last read; button **Fetch data now** |
+| Status / control | warning (with a readable text and urgency per alert), pending shot data, last read; button **Fetch data now** |
 
 ## Mahlkönig cloud (optional, read-only)
 

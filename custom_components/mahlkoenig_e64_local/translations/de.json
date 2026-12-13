@@ -352,7 +352,7 @@
         "name": "Mahldauer letzte Mahlung"
       },
       "last_grind_disc_distance": {
-        "name": "Scheibenabstand letzte Mahlung"
+        "name": "Scheibenabstand letzte Mahlung (Ist)"
       },
       "last_shot_time": {
         "name": "Letzter Shot"
@@ -394,10 +394,10 @@
         "name": "Rezept Extraktionszeit"
       },
       "recipe_coarseness": {
-        "name": "Rezept Mahlgrad"
+        "name": "Rezept Mahlgrad (Sollwert)"
       },
       "predicted_grind_size": {
-        "name": "Grind-by-Sync-Empfehlung"
+        "name": "Grind-by-Sync nächster Mahlgrad"
       },
       "active_alerts": {
         "name": "Aktive Warnungen"
@@ -436,7 +436,7 @@
         "name": "Mahldauer letzter Shot"
       },
       "last_shot_disc_distance": {
-        "name": "Scheibenabstand letzter Shot"
+        "name": "Scheibenabstand letzter Shot (Ist)"
       },
       "cloud_recipes": {
         "name": "Cloud-Rezepte"

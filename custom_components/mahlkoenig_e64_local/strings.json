@@ -352,7 +352,7 @@
         "name": "Grind time last grind"
       },
       "last_grind_disc_distance": {
-        "name": "Disc distance last grind"
+        "name": "Disc distance last grind (actual)"
       },
       "last_shot_time": {
         "name": "Last shot"
@@ -394,10 +394,10 @@
         "name": "Recipe shot time"
       },
       "recipe_coarseness": {
-        "name": "Recipe grind setting"
+        "name": "Recipe grind setting (setpoint)"
       },
       "predicted_grind_size": {
-        "name": "Grind-by-Sync recommendation"
+        "name": "Grind-by-Sync next grind setting"
       },
       "active_alerts": {
         "name": "Active alerts"
@@ -436,7 +436,7 @@
         "name": "Grind time last shot"
       },
       "last_shot_disc_distance": {
-        "name": "Disc distance last shot"
+        "name": "Disc distance last shot (actual)"
       },
       "cloud_recipes": {
         "name": "Cloud recipes"

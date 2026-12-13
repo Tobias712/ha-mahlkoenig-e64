@@ -34,3 +34,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## e64ws-open-firmware (alert names and urgency)
+
+`alerts.py` takes the names and the urgency of the grinder's 36 alert types from
+[tylerfeldstein/e64ws-open-firmware](https://github.com/tylerfeldstein/e64ws-open-firmware)
+(`programs/control/alert-types.hpp`, commit d5bbc72), released into the public domain
+(The Unlicense). The German and English texts are our own wording. No code of that
+project is used.

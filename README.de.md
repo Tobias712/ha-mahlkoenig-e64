@@ -143,8 +143,8 @@ Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist) – ist ein
 | Letzte Mahlung | Zeitpunkt, Rezept (Name), In (g), Δ In zum Soll (g), Mahldauer (s), Scheibenabstand (µm); Attribute: Sollwerte der damals gültigen Rezeptversion, Erfolg, Auslöser, Grind-by-Sync |
 | Letzter Shot (Sync Scale) | Zeitpunkt der zugehörigen Mahlung*, Out (g), Extraktionszeit (s), Brew Ratio (Out ÷ In), Δ Out und Δ Extraktionszeit zum Rezept |
 | Zähler | Mahlungen heute/gesamt, Shots heute/gesamt, Kaffee gemahlen (kg), **Mahlungen pro Rezeptname und pro Typ** (Double, Single; mit „heute“ und Anteil in %) |
-| Rezept | aktives Rezept (Name; alle Rezepte als Attribut), Rezept In, Rezept Out, Rezept Extraktionszeit, Rezept Mahlgrad, Grind-by-Sync-Empfehlung |
-| Status | Binärsensor „Warnung“, Binärsensor **„Shot-Daten ausstehend“** (letzte Mahlung mit Grind-by-Sync neuer als der letzte Shot), Anzahl aktiver Warnungen, letzter Datenbankabruf |
+| Rezept | aktives Rezept (Name; alle Rezepte als Attribut), Rezept In, Rezept Out, Rezept Extraktionszeit, Rezept Mahlgrad (Sollwert), Grind-by-Sync nächster Mahlgrad |
+| Status | Binärsensor „Warnung“ (mit verständlichem Text und Dringlichkeit je Warnung als Attribut), Binärsensor **„Shot-Daten ausstehend“** (letzte Mahlung mit Grind-by-Sync neuer als der letzte Shot), Anzahl aktiver Warnungen, letzter Datenbankabruf |
 | Steuerung | Taste **„Daten jetzt abrufen“** – lädt die Datenbank sofort (höchstens einmal pro Minute), z. B. wenn die automatische Erkennung einen Bezug verpasst hat; auch in Automationen nutzbar (`button.press`) |
 
 \* Shots haben in der Datenbank keinen eigenen Zeitstempel.
