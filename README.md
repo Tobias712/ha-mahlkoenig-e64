@@ -1,256 +1,137 @@
-# Mahlkönig E64 WS (lokal) – Home Assistant Integration
+# Mahlkönig E64 WS – Grind-by-Sync with any scale (Home Assistant)
 
-Inoffizielle Integration für die Mahlkönig **E64 WS** – komplett **lokal**, ohne Mahlkönig-Cloud-Konto.
+🇩🇪 [Deutsche Version](README.de.md)
 
-Die Mühle bietet auf ihrer Service-Webseite (`https://<ip>/`) einen Datenbank-Export an. Die Integration meldet sich dort an, lädt die SQLite-Datenbank **nur bei Bedarf** und wertet sie **ausschließlich im Arbeitsspeicher** aus.
+Unofficial Home Assistant integration for the **Mahlkönig E64 WS** espresso grinder. Use **Grind-by-Sync (GbS) with any coffee scale** that is connected to Home Assistant, for example an **Acaia Lunar or Pearl**, a **Bookoo Themis**, a **Decent Scale**, a **DiFluid Microbalance** or a DIY **ESPHome** load-cell scale, instead of the Mahlkönig Sync Scale. You also get grind and shot statistics. Everything runs **locally**; no Mahlkönig cloud account is needed.
 
-**Was sie kann:**
+**Features**
 
-- Mahlungen und Shots der Sync Scale als Sensoren und Ereignisse (In, Out, Extraktionszeit, Brew Ratio, Soll/Ist-Vergleich)
-- Langzeitstatistik ab der ersten Mahlung: Die Integration übernimmt die ganze Geschichte der Mühle in die Statistik von Home Assistant
-- Statistik pro Rezept mit eigenen Rezeptnamen, Dialog bei Rezeptänderungen
-- Warnungen der Mühle, gewähltes Rezept, Mahlgrad
-- Automatische Erkennung der Mühle im Netz
-- Abruf nur, wenn wirklich gemahlen wurde – erkannt über einen Zwischenstecker an der **Mühle** oder an der **Kaffeemaschine**, über einen Bewegungsmelder oder ein festes Intervall
-- Optional: **Grind-by-Sync mit einer Waage in Home Assistant** (z. B. Acaia) statt der Sync Scale, komplett lokal (siehe [Grind-by-Sync mit Waage](#grind-by-sync-mit-waage-optional))
-- Optional: Rezepte und Plätze aus der Mahlkönig-Sync-Cloud (nur lesend, siehe [Mahlkönig-Cloud](#mahlkönig-cloud-optional-nur-lesend))
+- **Grind-by-Sync with any scale:** Home Assistant acts as the espresso machine the grinder talks to (Xenia machine-to-machine protocol), measures each shot with your scale and hands time and yield to the grinder, which then adjusts its grind setting itself. See [Grind-by-Sync with any scale](#grind-by-sync-with-any-scale).
+- Grinds and Sync Scale shots as sensors and events (dose in, yield out, extraction time, brew ratio, target vs. actual)
+- Long-term statistics back to the very first grind, imported from the grinder's database
+- Statistics per recipe with your own recipe names; a dialog when a recipe changes
+- Grinder warnings, active recipe, grind setting, GbS recommendation
+- Automatic discovery on the network (DHCP)
+- Reads the grinder only when coffee was actually made, triggered by a smart plug on the **grinder** or the **espresso machine**, a motion sensor, or a fixed interval
+- Ready-made dashboard (German and English)
+- Optional: recipes and slot assignment from the Mahlkönig Sync cloud (read-only)
 
-> Nicht von Mahlkönig / Hemro. Getestet mit Firmware V01.16 build #24 (Datenbankversion 31). Nutzung auf eigenes Risiko.
+> Not affiliated with Mahlkönig / Hemro. Tested with firmware V01.16 build #24 (database version 31). Use at your own risk.
 
 ## Installation
 
-1. Im **Marketplace** (früher HACS) → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/Tobias712/ha-mahlkoenig-e64-local`, Kategorie *Integration*.
-2. „Mahlkönig E64 WS (lokal)“ herunterladen und Home Assistant neu starten.
-3. Die Mühle erscheint unter *Einstellungen → Geräte & Dienste* als **Entdeckt**. Auf *Hinzufügen* klicken, das Besitzer-Passwort eingeben (falls gesetzt) und den Auslöser wählen (siehe unten).
-4. Falls die Mühle nicht auftaucht: *Integration hinzufügen → Mahlkönig E64 WS (lokal)* und IP-Adresse oder Netzwerknamen eingeben.
+1. In **HACS** (Marketplace) → ⋮ → *Custom repositories* → `https://github.com/Tobias712/ha-mahlkoenig-e64ws`, type *Integration*.
+2. Download "Mahlkönig E64 WS – Grind-by-Sync with any scale" and restart Home Assistant.
+3. The grinder shows up under *Settings → Devices & services* as **Discovered**. Click *Add*, enter the owner password (if set) and choose the trigger (see below).
+4. If the grinder does not show up: *Add integration → Mahlkönig E64 WS* and enter its IP address or host name.
 
-**Erkennung:** Die Mühle meldet sich beim Router als `Mahlkoenig` (beobachtet mit Firmware V01.16) oder als `hemrohsg` mit angehängter Seriennummer. Home Assistant erkennt sie daran, sobald sie ihre Adresse beim Router anfordert, und merkt sich ihre MAC-Adresse. Das geschieht beim Einschalten und in größeren Abständen danach. Wer nicht warten will, schaltet die Mühle einmal aus und wieder ein oder richtet sie manuell ein. Ändert sich später die IP-Adresse, übernimmt die Integration sie automatisch; eine feste IP im Router ist nicht nötig, schadet aber nicht.
+The grinder registers with the router as `Mahlkoenig` (firmware V01.16) or `hemrohsg…`. If the IP address changes later, the integration follows it automatically.
 
-**Manuelle Eingabe:** IP-Adresse (z. B. `192.168.178.50`) oder Netzwerkname. Bei einer FRITZ!Box steht die Mühle unter *Heimnetz → Netzwerk*; als Name funktioniert dort der angezeigte Gerätename mit `.fritz.box` (z. B. `mahlkoenig.fritz.box`).
+## Grind-by-Sync with any scale
 
-## Auslöser: wann wird abgerufen?
+Grind-by-Sync adjusts the grind setting after every shot based on extraction time and yield. Normally the Sync Scale (via the Mahlkönig cloud) or a Xenia espresso machine provides these values. This integration can **play the espresso machine** instead and measure the shot with **any scale that has a weight sensor in Home Assistant**. Everything stays on your local network.
 
-Bei jedem Abruf erzeugt die Mühle eine vollständige Kopie ihrer Datenbank. Ob diese im internen Flash-Speicher entsteht, ist unbekannt. Damit häufige Abrufe die Mühle nicht abnutzen, fragt der Einrichtungsdialog, was einen Abruf auslösen soll.
+**Which scales work?** Any scale that provides a **weight sensor** (g, kg or oz) in Home Assistant. A timer entity (running on/off) is optional but makes the workflow easier.
 
-| Auslöser | Wann geeignet | Abrufe |
+| Scale | Home Assistant integration | Timer |
 |---|---|---|
-| [Zwischenstecker an der Mühle](#zwischenstecker-an-der-mühle-empfohlen) (empfohlen) | Mühle hängt an einem Zwischenstecker mit Strommessung | ca. 3 pro Mahlung |
-| [Zwischenstecker an der Kaffeemaschine](#zwischenstecker-an-der-kaffeemaschine) | Mühle ohne eigenen Zwischenstecker, aber Kaffeemaschine mit Strommessung | ca. 3 pro Bezug, plus wenige Fehlauslöser |
-| [Bewegungsmelder](#bewegungsmelder) | weder Mühle noch Maschine messen Strom | abhängig von der Raumnutzung |
-| [Festes Intervall](#festes-intervall-nicht-empfohlen) (nicht empfohlen) | kein passender Sensor vorhanden | z. B. 96 pro Tag bei 15 min |
+| Acaia Lunar, Pearl, Pyxis and others | built-in [Acaia](https://www.home-assistant.io/integrations/acaia) integration (Bluetooth) | yes ("Timer running"), **tested** |
+| Bookoo Themis / Themis Ultra | community integration [makerwolf/bookoo](https://github.com/makerwolf/bookoo) (Bluetooth) | depends on integration |
+| Decent Scale | community integration [simon-bd/decent-scale](https://github.com/simon-bd/decent-scale) | depends on integration |
+| DiFluid Microbalance | community integration [radecke/ha-difluid-microbalance](https://github.com/radecke/ha-difluid-microbalance) | yes |
+| DIY load cell (HX711) | ESPHome | no |
 
-Für alle Auslöser gilt:
+So far only the Acaia has been tested. Reports for other scales are welcome.
 
-- Nach einer erkannten Mahlung oder einem Bezug wird mehrmals abgerufen, weil die Shot-Daten der Sync Scale über die Mahlkönig-Cloud verzögert in die Mühle gelangen.
-- Unabhängig vom Auslöser wird **nie öfter als einmal pro Minute** abgerufen.
-- Auslöser und Werte lassen sich später unter *Konfigurieren → Auslöser für den Datenabruf* ändern. Der Diagnose-Sensor „Letzter Datenabruf“ zeigt, wann abgerufen wurde und wann der nächste Abruf geplant ist.
+**Setup**
 
-### Gemeinsame Felder
+1. *Configure → Grind-by-Sync with scale*: enable it, pick the scale's weight sensor and, optionally, its timer (Acaia: "Timer running").
+2. On the grinder: *Settings → Connectivity → Machine To Machine* → **turn off Enable Cloud Device** (Xenia is locked while it is on) → **turn on Enable Xenia** and **enter the IP address of Home Assistant by hand** (the grinder's Xenia scan does not find Home Assistant). Within a few seconds the **Grind-by-Sync** sensor changes to "Ready".
+3. Use a recipe with GbS enabled (blue chain icon).
 
-| Feld | Bedeutung |
-|---|---|
-| **Bedingung** (optional) | Die Integration reagiert nur, solange diese Entität an ist oder in den letzten 5 Minuten an war. Möglich sind Binärsensoren, Lichter, Schalter und Eingabe-Booleans – z. B. ein Anwesenheits- oder Bewegungsmelder in der Küche, das Küchenlicht oder der Schalter der Kaffeemaschine. Spart Abrufe, wenn der Auslöser auch ohne Kaffee anspringt. |
-| **Sicherheitsintervall** | Zusätzlicher Abruf in diesem Abstand (Standard 6 h, 1–48 h), falls ein Auslöser verpasst wurde. |
+**Pulling a shot**
 
-### Zwischenstecker an der Mühle (empfohlen)
+1. Put the cup on the scale and let it tare.
+2. Grind with the GbS recipe and wait until the grinder is done. It then sends its target yield and asks you to press the rotary knob.
+3. Start the shot on your machine. With a timer entity, the measurement starts as soon as the scale's timer starts (Acaia: automatically with the first drops). Without a timer, press the knob right before the shot.
+4. **Press the rotary knob.** The grinder only accepts a shot after the knob press. With a timer entity the moment does not matter: before, during, or up to 2 minutes after the shot. If you press it after the shot, the integration replays the measured shot to the grinder in real time.
+5. The shot ends when the scale's timer stops or the weight stops rising for 4 s (the waiting time is not counted). The grinder then adjusts its grind setting.
 
-Die Mühle braucht im Standby nur wenige Watt, beim Mahlen mehrere hundert. Steigt die Leistung über den Schwellwert, wird nach 30 Sekunden, 5 und 15 Minuten abgerufen.
+Weight is measured from the weight at the start; if the scale tares itself right after the start, that becomes the new zero. Without a result after 2 minutes the shot is reported as aborted and the grinder does not adjust. The grinder ignores shots of 10 s or less and over 80 s.
 
-| Feld | Vorschlag | Hinweis |
+**Notes**
+
+- The grinder always polls **port 80** of Home Assistant (HTTP, every 2 s). If port 80 is in use, the integration raises a repair issue. The server only answers the grinder (IP address from the setup) and refuses browsers.
+- **After a Home Assistant restart** the grinder sometimes stops polling (sensor stays "Not connected"). Turn Xenia off and on again on the grinder, or restart the grinder.
+- Xenia and the Sync Scale exclude each other on the grinder ("Enable Cloud Device" must be off).
+- Tested on 2026-12-13 with an Acaia: the grinder accepted 24.1 g / 38 s against a target of 24 g / 22 s and went coarser; a 15.1 s shot reported after a late knob press was stored as a valid brew.
+- The scale needs a stable Bluetooth connection to Home Assistant (use an ESPHome Bluetooth proxy nearby if needed).
+- Protocol based on [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT) and [gbs-anywhere](https://github.com/Skamba/gbs-anywhere).
+
+## Trigger: when is the grinder read?
+
+Every read makes the grinder create a full copy of its database. To keep this rare, the setup asks what should trigger a read:
+
+| Trigger | When to use | Reads |
 |---|---|---|
-| Leistungssensor | – | Sensor des Zwischensteckers (W oder kW, kW wird umgerechnet) |
-| Schwellwert | 50 W | zwischen Standby und Motorlast |
-| Mindestdauer | 0 s | für die Mühle normalerweise 0 (sofort reagieren) |
+| Smart plug on the grinder (recommended) | grinder on a plug with power metering | about 3 per grind |
+| Smart plug on the espresso machine | no plug on the grinder, but on the machine | about 3 per shot, plus a few false triggers |
+| Motion sensor | neither grinder nor machine measure power | depends on room use |
+| Fixed interval (not recommended) | no suitable sensor | e.g. 96 per day at 15 min |
 
-Der Zwischenstecker sollte Änderungen **innerhalb weniger Sekunden** melden, denn eine Mahlung dauert oft nur 5–10 s.
-
-### Zwischenstecker an der Kaffeemaschine
-
-Für alle, deren Mühle keinen eigenen Zwischenstecker hat, deren Siebträgermaschine aber an einem Zwischenstecker mit Strommessung hängt. Erkannt wird der **Bezug** – die Mahlung davor steht dann bereits in der Datenbank der Mühle.
-
-**So funktioniert die Erkennung:** Die Maschine hält ihren Kessel mit kurzen Heizimpulsen warm, die nach ein, zwei Messwerten wieder auf Standby fallen. Nach einem Bezug heizt sie das entnommene Wasser nach; die Leistung bleibt dann eine Minute oder länger **ohne Unterbrechung** hoch. Ein Abruf wird ausgelöst, wenn die Leistung mindestens die **Mindestdauer** lang über dem **Schwellwert** bleibt. Danach wird wie bei der Mühle nach 30 Sekunden, 5 und 15 Minuten abgerufen.
-
-| Feld | Vorschlag | Hinweis |
-|---|---|---|
-| Leistungssensor | – | Sensor des Zwischensteckers der Kaffeemaschine |
-| Schwellwert | 100 W | deutlich über Standby, unter der Heizleistung |
-| Mindestdauer | 40 s | länger als ein Warmhalte-Impuls, kürzer als das Nachheizen |
-| Bedingung (optional) | Präsenzmelder in der Küche | verhindert Abrufe, wenn die Maschine automatisch eingeschaltet wird; alternativ Bewegungsmelder, Küchenlicht oder ein Schalter (siehe unten) |
-
-**Beispiel aus einem getesteten Setup** (Zigbee-Zwischenstecker, Messwert etwa alle 10 s):
-
-| Situation | Leistungsverlauf | Ergebnis bei 100 W / 40 s |
-|---|---|---|
-| Warmhalten | Impulse von 300–1.300 W für 10–30 s, danach ca. 2 W | kein Abruf |
-| Nach einem Bezug (morgens, Double) | 1–4 Minuten durchgehend 160–1.300 W | Abruf |
-| Nach einem Bezug (Maschine seit Stunden heiß, Single) | etwa 45 s durchgehend 900–1.200 W | Abruf (mit 45 s Mindestdauer knapp verpasst) |
-| Aufheizen nach dem Einschalten | mehrere Minuten hohe Leistung | Abruf (ohne Bedingung) |
-| Milchschäumen, Heißwasser | längeres Nachheizen | Abruf |
-
-**Eigene Werte finden:** In Home Assistant den Leistungssensor der Maschine öffnen und den Verlauf eines Vormittags ansehen. Die Mindestdauer sollte länger sein als die längsten Warmhalte-Impulse und kürzer als das kürzeste Nachheizen nach einem Bezug – am besten den Verlauf nachmittags bei heißer Maschine und nach einem Single prüfen, dort ist das Nachheizen am kürzesten; der Schwellwert knapp über dem Standby-Verbrauch liegen. Meldet der Zwischenstecker seltener als alle 10–20 s, die Mindestdauer eher großzügig wählen.
-
-**Bedingung:** Als Bedingung lässt sich jede Entität mit Zustand an/aus wählen: ein **Anwesenheits- oder Präsenzmelder**, ein **Bewegungsmelder**, ein **Licht** (z. B. das Küchenlicht), ein **Schalter** oder ein **Eingabe-Boolean** (Helfer). Die Integration reagiert dann nur, solange diese Entität an ist oder in den letzten 5 Minuten an war. Typische Beispiele:
-
-| Bedingung | Wirkung |
-|---|---|
-| Präsenzmelder in der Küche | kein Abruf, wenn die Maschine morgens per Zeitplan aufheizt und niemand in der Küche ist |
-| Küchenlicht | Abruf nur, wenn jemand in der Küche Licht gemacht hat |
-| Eingabe-Boolean „Kaffeemodus“ | volle Kontrolle, z. B. per Automation oder Dashboard-Schalter |
-
-Ohne Bedingung reagiert die Integration auf jedes längere Heizen.
-
-**Grenzen:** Aufheizen, Milchschäumen und Heißwasser lösen zusätzliche Abrufe aus. Das ist unschädlich und kostet nur wenige Abrufe am Tag. Bei einem Espresso direkt nach dem Einschalten fallen Aufheizen und Bezug zusammen; das Sicherheitsintervall oder der nächste Bezug holen ihn dann nach.
-
-### Bewegungsmelder
-
-Nach erkannter Bewegung im Raum der Mühle wird nach 2, 7 und 20 Minuten abgerufen; weitere Bewegung innerhalb von 10 Minuten löst keine zusätzlichen Abrufe aus. Als **Bedingung** bietet sich der Schalter der Kaffeemaschine an: Dann wird nur abgerufen, wenn die Maschine an ist – nicht bei jedem Gang durch die Küche.
-
-### Festes Intervall (nicht empfohlen)
-
-Regelmäßiger Abruf unabhängig von der Nutzung, mindestens alle 120 s, Standard 15 Minuten. Nur sinnvoll, wenn kein passender Sensor vorhanden ist.
+Reads never happen more than once per minute. An optional **condition** entity (presence or motion sensor, kitchen light, switch, input boolean) limits reads to times when someone is making coffee. Details for each trigger, with suggested thresholds, are in the [German README](README.de.md#auslöser-wann-wird-abgerufen).
 
 ## Dashboard
 
-Die Integration bringt eine fertige Ansicht mit – als **Dashboard-Strategy**. Sie wird automatisch geladen; eine Ressource muss nicht eingetragen werden. Die Ansicht sucht die Entitäten über das Gerät (nicht über Entitäts-IDs) und die Rezepte über die Statistik, passt sich also an Umbenennungen und neue Rezeptnamen selbst an. Sprache: Deutsch oder Englisch, je nach Profil.
-
-**Als eigenes Dashboard:** *Einstellungen → Dashboards → Dashboard hinzufügen → „Mahlkönig E64 (Kaffee)“*.
-
-**Als Ansicht in einem bestehenden Dashboard** (Raw-Konfiguration):
+The integration ships a **dashboard strategy**: *Settings → Dashboards → Add dashboard → "Mahlkönig E64 (Kaffee)"*, or as a view:
 
 ```yaml
 views:
-  - title: Kaffee
-    path: kaffee
+  - title: Coffee
+    path: coffee
     icon: mdi:coffee
     strategy:
       type: custom:mahlkoenig-e64
-      # device_id: …   nur nötig bei mehreren Mühlen
 ```
 
-Inhalt: aktuelles Rezept (Soll), letzter Shot mit Abweichungen (Ist) – ist eine neuere Mahlung da, deren Shot-Daten noch fehlen, erscheinen ein Hinweis und die Schaltfläche **Jetzt abrufen** (nur bei Rezepten mit Grind-by-Sync, siehe unten) –, Tageszähler (Warnungen nur, wenn aktiv) und Langzeitstatistik (Mahlungen pro Tag und Woche nach Rezept und Typ, Tagesmittel für Out, Extraktionszeit, Brew Ratio und Scheibenabstand).
+It shows the current recipe, the last shot with deviations, today's counters and long-term statistics.
 
-![Kaffee-Ansicht: aktuelles Rezept, letzter Shot und Tageszähler](docs/screenshots/kaffee-rezept-und-shot.png)
+![Coffee view: recipe, last shot and counters](docs/screenshots/kaffee-rezept-und-shot.png)
 
-![Kaffee-Ansicht: Langzeitstatistik](docs/screenshots/kaffee-langzeit.png)
+## Entities
 
-## Entitäten
-
-| Bereich | Entitäten |
+| Area | Entities |
 |---|---|
-| Ereignisse | `event` **Mahlung**, **Shot** und **Rezeptänderung** – je ein Ereignis pro neuem Eintrag (ideal für Automationen) |
-| Letzte Mahlung | Zeitpunkt, Rezept (Name), In (g), Δ In zum Soll (g), Mahldauer (s), Scheibenabstand (µm); Attribute: Sollwerte der damals gültigen Rezeptversion, Erfolg, Auslöser, Grind-by-Sync |
-| Letzter Shot (Sync Scale) | Zeitpunkt der zugehörigen Mahlung*, Out (g), Extraktionszeit (s), Brew Ratio (Out ÷ In), Δ Out und Δ Extraktionszeit zum Rezept |
-| Zähler | Mahlungen heute/gesamt, Shots heute/gesamt, Kaffee gemahlen (kg), **Mahlungen pro Rezeptname und pro Typ** (Double, Single; mit „heute“ und Anteil in %) |
-| Rezept | aktives Rezept (Name; alle Rezepte als Attribut), Rezept In, Rezept Out, Rezept Extraktionszeit, Rezept Mahlgrad, Grind-by-Sync-Empfehlung |
-| Status | Binärsensor „Warnung“, Binärsensor **„Shot-Daten ausstehend“** (letzte Mahlung mit Grind-by-Sync neuer als der letzte Shot), Anzahl aktiver Warnungen, letzter Datenbankabruf |
-| Steuerung | Taste **„Daten jetzt abrufen“** – lädt die Datenbank sofort (höchstens einmal pro Minute), z. B. wenn die automatische Erkennung einen Bezug verpasst hat; auch in Automationen nutzbar (`button.press`) |
+| Events | `event` **Grind**, **Shot** and **Recipe change** |
+| Last grind | time, recipe, dose in (g), Δ to target, grind time, disc distance (µm) |
+| Last shot (Sync Scale) | yield out (g), extraction time (s), brew ratio, Δ to recipe |
+| Counters | grinds and shots today/total, coffee ground (kg), grinds per recipe and per type |
+| Recipe | active recipe, dose, yield, time, grind setting, GbS recommendation |
+| Grind-by-Sync | state (not connected, ready, running, finishing), target yield, last shot sent to the grinder |
+| Cloud (optional) | cloud recipes per slot |
+| Status / control | warning, pending shot data, last read; button **Fetch data now** |
 
-\* Shots haben in der Datenbank keinen eigenen Zeitstempel.
+## Mahlkönig cloud (optional, read-only)
 
-**Shot-Daten nur mit Grind-by-Sync:** Die Mühle übernimmt Shots der Sync Scale praktisch nur für Mahlungen, bei denen im Rezept Grind-by-Sync aktiv war (im getesteten Setup 105 von 139 Mahlungen mit, 2 von 47 ohne Grind-by-Sync). Zu einer Mahlung ohne Grind-by-Sync wartet die Integration deshalb nicht auf Shot-Daten.
+*Configure → Mahlkönig cloud*: e-mail and password of the Sync account. Every 30 minutes the integration reads the account's recipes and which recipe is assigned to which slot. The cloud client only knows read endpoints and refuses everything else. The local part keeps working when the cloud is unreachable.
 
-Seriennummer, Modell und Firmware stehen in den Geräteinformationen (Firmware wird täglich aktualisiert). Keine Live-Werte während des Mahlens, keine Steuerung – die Integration liest nur.
+## Security
 
-### Rezeptnamen und Statistik pro Rezept
+- **Set an owner password.** The grinder's database contains your **Wi-Fi password in plain text**; without an owner password any device on your network can download it.
+- The grinder's self-signed certificate is pinned at setup; a changed certificate pauses the integration and raises a repair issue.
+- The database is parsed in memory only, never written to disk, logged or included in diagnostics.
 
-Die Mühle speichert für ihre Rezepte **keine Namen** und kennt nur die Plätze 1–6. Wird ein Platz umgestellt, liegt dort danach ein anderes Rezept. Die Integration teilt die Geschichte jedes Platzes deshalb in **Abschnitte**: Ein neuer Abschnitt beginnt, wenn sich **Typ, Modus oder Symbol** des Rezepts ändern. Dosis, Mahlgrad und Zielwerte ändern sich laufend (Feinjustierung, Grind-by-Sync) und starten keinen neuen Abschnitt.
-
-- **Namen vergeben:** *Konfigurieren → Rezeptnamen* zeigt alle Abschnitte mit Platz, Typ, Zeitraum und Anzahl. Namen lassen sich auch rückwirkend vergeben; bestehende Namen stehen zur Auswahl.
-- **Gleicher Name = gleiches Rezept:** Zieht ein Rezept auf einen anderen Platz um, bekommen beide Abschnitte denselben Namen und werden gemeinsam gezählt.
-- **Bei einer Änderung an der Mühle** erscheint unter *Einstellungen → Reparaturen* der Hinweis „Rezept geändert“. Er führt in einen Dialog, der das neue Rezept zeigt, einen passenden bestehenden Namen vorschlägt (gleicher Typ/Modus/Symbol, sonst gleicher Typ, sonst bisheriger Name des Platzes) und einen neuen Namen oder die Bestätigung eines bestehenden entgegennimmt. Zusätzlich löst das Ereignis „Rezeptänderung“ aus – z. B. für eine Push-Nachricht per Automation.
-- **Ohne Namen** heißt ein Rezept z. B. „Platz 2 · Double“ bzw. „Platz 1 · Double (bis 29.11.2026)“.
-
-**Zähler:** „Mahlungen ‹Name›“ pro benanntem Rezept und pro aktuellem, unbenanntem Platz, außerdem „Mahlungen ‹Typ›“ (Double, Single …) nach dem Typ, der bei der jeweiligen Mahlung galt. Gezählt werden erfolgreiche Mahlungen; Attribute enthalten „heute“, den Anteil in % und die zugehörigen Abschnitte. Weil die Zähler nur steigen, führt Home Assistant dafür Langzeitstatistiken (z. B. Statistik-Karte, Zeitraum „Woche“, Statistikart „Änderung“). Vorgänge, die die Mühle ohne Platz speichert (bei Siebträgererkennung beobachtet), bilden eigene Abschnitte „Ohne Platz“ und lassen sich ebenfalls benennen.
-
-Zu jeder Mahlung liest die Integration außerdem die damals gültige Rezeptversion – für den Soll/Ist-Vergleich und den Verlauf des Mahlgrads.
-
-### Langzeitstatistik ab der ersten Mahlung
-
-Home Assistant zeichnet Sensorwerte erst ab der Einrichtung auf. Die Datenbank der Mühle reicht aber bis zur ersten Mahlung zurück. Die Integration übernimmt diese Geschichte deshalb als **externe Statistik** (stündliche Werte) und ergänzt sie bei jeder neuen Mahlung:
-
-| Statistik-ID `mahlkoenig_e64_local:<seriennummer>_…` | Inhalt |
-|---|---|
-| `grinds`, `shots` | Mahlungen (alle erfolgreichen) und Shots (nach Shot-Filter) |
-| `type_double`, `type_single`, … | Mahlungen pro Typ |
-| `recipe_<name>` | Mahlungen pro benanntem Rezept |
-| `in`, `out`, `shot_time`, `ratio` | In, Out, Extraktionszeit und Brew Ratio der Shots (Mittel, Minimum, Maximum pro Stunde) |
-| `disc_distance` | Scheibenabstand |
-
-In einer **Statistik-Diagramm-Karte** lassen sich diese Statistiken auswählen (Suche nach dem Namen der Mühle), z. B. mit Zeitraum „Woche“ und Statistikart „Änderung“ für Mahlungen pro Woche. Mahlungen ohne Zeitstempel (bei den allerersten Einträgen beobachtet) fehlen in der Statistik.
-
-**Shot-Filter:** Die Sync Scale zeichnet auch abgebrochene Bezüge, Spülungen oder eine weiterlaufende Waage auf und markiert sie trotzdem als gültig. Damit Mittelwerte und Shot-Zahlen aussagekräftig bleiben, zählt ein Shot in der Statistik nur, wenn er mindestens **15 g Out** hat, mindestens **10 s** lief und höchstens **200 % des Rezept-Out** erreicht. Die Grenzen lassen sich unter *Konfigurieren → Statistik: Shot-Filter* ändern (0 % = keine Obergrenze); die Statistik wird danach neu berechnet. Im getesteten Setup fielen so 22 von 108 Shots heraus. Die Sensoren „Letzter Shot“ und „Shots heute/gesamt“ zeigen weiterhin jeden Shot.
-
-## Grind-by-Sync mit Waage (optional)
-
-Grind-by-Sync stellt den Mahlgrad nach jedem Shot anhand von Extraktionszeit und Gewicht nach. Normalerweise liefert diese Werte die Sync Scale (über die Mahlkönig-Cloud) oder eine Xenia-Maschine. Die Integration kann stattdessen **selbst die Kaffeemaschine spielen** und den Shot mit einer beliebigen Waage messen, die in Home Assistant einen Gewichtssensor hat – etwa der Acaia-Integration. Alles bleibt im Heimnetz.
-
-**Einrichten**
-
-1. *Konfigurieren → Grind-by-Sync mit Waage*: einschalten, Gewichtssensor der Waage wählen, optional ihren Timer (bei der Acaia „Timer läuft“).
-2. An der Mühle: *Settings → Connectivity → Machine To Machine* → **Enable Cloud Device ausschalten** (sonst ist Xenia gesperrt) → **Enable Xenia** einschalten und die **IP-Adresse von Home Assistant von Hand** eintragen (der Xenia-Scan der Mühle findet Home Assistant nicht). Der Sensor **Grind-by-Sync** wechselt nach wenigen Sekunden auf „Bereit“.
-3. Ein Rezept mit aktiviertem GbS verwenden (blaues Ketten-Symbol).
-
-**Ablauf:** Mahlen → Drehknopf drücken → sofort den Bezug starten. Ab dem Drücken misst die Integration. Ist ein Timer der Waage eingetragen, reicht es auch, den Bezug einfach an der Maschine zu starten: Sobald der Timer der Waage losläuft (bei der Acaia automatisch beim ersten Tropfen), beginnt die Messung, und die Mühle sieht einen laufenden Bezug. Die Tasse vorher auf die Waage stellen und tarieren lassen. Der Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 Sekunden lang nicht mehr steigt; diese Wartezeit zählt nicht mit. Gewogen wird ab dem Gewicht beim Start; tariert die Waage direkt danach, gilt der neue Wert als null. Kommt nach 2 Minuten kein Ergebnis, wird der Shot als abgebrochen gemeldet und die Mühle verstellt nichts. Shots bis 10 s oder über 80 s ignoriert die Mühle ohnehin.
-
-**Hinweise**
-
-- Die Mühle fragt immer **Port 80** von Home Assistant ab (HTTP, alle 2 s). Ist Port 80 belegt, meldet die Integration das in den Reparaturen. Der Server antwortet nur der Mühle (IP-Adresse aus der Einrichtung) und keinen Browsern.
-- **Nach einem Neustart von Home Assistant** fragt die Mühle manchmal nicht wieder an (Sensor bleibt „Nicht verbunden“). Dann an der Mühle Xenia aus- und einschalten, notfalls die Mühle neu starten.
-- Die Mühle schickt ihr Zielgewicht und regelt nur nach einem **erfolgreichen GbS-Mahlvorgang** nach. Siebträger erst abnehmen, wenn die Mühle fertig ist. Danach fordert sie zum Drücken des Drehknopfs auf.
-- **Den Drehknopf braucht die Mühle immer** – ohne ihn übernimmt sie keinen Shot. Mit Timer-Entität ist der Zeitpunkt aber egal: vor, während oder bis 2 Minuten nach dem Bezug. Wird er erst nach dem Shot gedrückt, spielt die Integration den schon gemessenen Shot der Mühle noch einmal in Echtzeit vor (die Mühle zeigt dann so lange einen laufenden Bezug).
-- Xenia und die Sync Scale schließen sich an der Mühle aus („Enable Cloud Device“ muss aus sein).
-- Getestet am 13.12.2026 mit Acaia (Timer-Start): Mühle übernahm 24,1 g / 38 s bei Ziel 24 g / 22 s und stellte gröber.
-- Die Waage braucht eine stabile Bluetooth-Verbindung zu Home Assistant (ggf. über einen Bluetooth-Proxy in der Nähe).
-- Protokoll nach [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT) und [gbs-anywhere](https://github.com/Skamba/gbs-anywhere).
-
-## Mahlkönig-Cloud (optional, nur lesend)
-
-Wer die Rezepte in der App **Mahlkönig Sync** verwaltet, kann zusätzlich die Cloud anbinden: *Konfigurieren → Mahlkönig-Cloud*, E-Mail-Adresse und Passwort des Sync-Kontos eingeben. Die Integration sucht die Mühle im Konto anhand der Seriennummer und liest dann alle 30 Minuten
-
-- die Rezepte im Konto und
-- welches Rezept auf welchem Platz der Mühle liegt.
-
-Der Sensor **Cloud-Rezepte** zeigt die Zahl der belegten Plätze; Namen, Bohne, Dosis, Out, Extraktionszeit und Mahlgrad je Platz stehen in den Attributen (`slots`). Die Cloud zählt Plätze ab 0; der Sensor zeigt sie wie das Display ab 1.
-
-- **Nur lesend:** Der Cloud-Client kennt ausschließlich Lese-Endpunkte und verweigert alle anderen (`cloud.py`, `READ_PATHS`). An der Mühle und in der Cloud wird nichts verändert.
-- **Unabhängig vom lokalen Teil:** Ist die Cloud nicht erreichbar oder lehnt sie die Anmeldung ab, wird nur der Cloud-Sensor unavailable (bei abgelehnter Anmeldung mit Hinweis in den Reparaturen). Mahlungen, Shots und Statistik laufen lokal weiter.
-- **Inoffiziell:** Mahlkönig dokumentiert die Cloud-Schnittstelle nicht; sie kann sich jederzeit ändern. Endpunkte und Feldnamen stammen aus [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT). Der Diagnose-Export enthält die Feldnamen, die die Cloud tatsächlich liefert (keine Werte, keine Kontodaten) – hilfreich, falls etwas nicht passt.
-- **Abschalten:** E-Mail-Adresse leer lassen und speichern.
-
-## Sicherheit
-
-- **Besitzer-Passwort setzen.** Die Datenbank der Mühle enthält u. a. das **WLAN-Passwort im Klartext**. Ohne Besitzer-Passwort kann jedes Gerät im Heimnetz sie herunterladen. Mahlen bleibt mit Passwort möglich; geschützt sind Einstellungen und Web-Oberfläche.
-- **Achtung, Admin-Recht:** Das Besitzer-Passwort erlaubt über die Web-Oberfläche auch WLAN-Änderungen und Firmware-Uploads. Home Assistant speichert es (wie alle Integrationen) in `.storage` und in Backups – Backups daher verschlüsselt lassen.
-- **Zertifikat-Pinning:** Das selbstsignierte Zertifikat der Mühle wird bei der Einrichtung gespeichert (SHA-256); danach werden nur Verbindungen mit genau diesem Zertifikat akzeptiert. Ändert es sich (z. B. nach Firmware-Update oder Werksreset), pausiert die Integration und meldet ein Problem in den Reparaturen. Mit *Neu konfigurieren* wird das neue Zertifikat übernommen. Ein Wechsel der IP-Adresse ändert daran nichts.
-- **Datensparsam:** Aus der Tabelle `settings` werden nur fest definierte, unkritische Werte gelesen. Die Datenbank wird nie auf die Festplatte geschrieben, nie geloggt und ist nicht im Diagnose-Export enthalten. Downloads sind auf 20 MB begrenzt.
-- **Cloud-Zugangsdaten** (optional) liegen wie das Besitzer-Passwort im Config-Entry von Home Assistant und gehen nur an `sync.mahlkoenig.com`.
-- **Firmware-Updates:** Ändert sich das Datenbankschema, meldet die Integration das in den Reparaturen (unbekannte Version = Warnung, fehlende Tabellen/Spalten = Fehler).
-
-## Fehlersuche
-
-- **„Keine Verbindung zur Mühle“:** Ist die Mühle eingeschaltet und im WLAN (Display)? Stimmt die Adresse? Den genauen Grund schreibt die Integration als Warnung ins Protokoll (*Einstellungen → System → Protokolle*, Suche „mahlkoenig“).
-- **„Anmeldung abgelehnt“:** Besitzer-Passwort prüfen; ohne gesetztes Passwort das Feld leer lassen.
-- **Mühle erscheint nicht als „Entdeckt“:** Mühle aus- und wieder einschalten oder manuell einrichten.
-- **Bezüge an der Kaffeemaschine werden nicht erkannt:** Verlauf des Leistungssensors ansehen und Schwellwert oder Mindestdauer unter *Konfigurieren → Auslöser für den Datenabruf* anpassen; „Letzter Datenabruf“ zeigt, ob ein Abruf stattfand. Den fehlenden Shot holt sofort die Taste **„Daten jetzt abrufen“**.
-
-## Technik
-
-1. `GET /login.php` → Session-Cookie
-2. `POST /login.php` (`password=…`) → 302 auf `/index.php`
-3. `POST /rest_api/check_session` → `session_valid`
-4. `GET /rest_api/download_database` → SQLite-Datei (WAL-Modus)
-
-Die Session wird wiederverwendet; neu angemeldet wird nur, wenn sie abgelaufen ist. Das Zertifikat für das Pinning wird bei der Einrichtung über eine eigene TLS-Verbindung gelesen. Die Erkennung nutzt die DHCP-Namen `mahlkoenig*` und `hemrohsg*`; eindeutige Kennung ist die Seriennummer von der Service-Seite, bis zur Anmeldung die MAC-Adresse.
-
-## Entwicklung
+## Development
 
 ```bash
 pip install ruff pytest aiohttp
 ruff check . && ruff format --check . && pytest
 ```
 
-Die Tests nutzen eine synthetische Datenbank (`tests/fixture_db.py`) mit dem echten Schema. **Niemals echte Datenbank-Exporte committen** – sie enthalten das WLAN-Passwort (`*.db` ist in `.gitignore`). Die Bezugserkennung (`detector.py`) ist ohne Home Assistant testbar (`tests/test_detector.py`).
+Tests use a synthetic database (`tests/fixture_db.py`). **Never commit real database exports**; they contain the Wi-Fi password.
 
-## Lizenz und Marken
+## License and trademarks
 
-Der Code steht unter der [MIT-Lizenz](LICENSE). Der Cloud-Client (`cloud.py`) basiert auf [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT, © 2026 Robert Ressl); Lizenztext in [THIRD_PARTY_NOTICES.md](custom_components/mahlkoenig_e64_local/THIRD_PARTY_NOTICES.md). „Mahlkönig“ ist eine Marke der Hemro Group; dieses Projekt ist weder mit Mahlkönig noch mit Hemro verbunden oder von ihnen unterstützt. Das Icon ist eine eigene, neutrale Darstellung (`custom_components/mahlkoenig_e64_local/brand/`, mit Variante für das dunkle Design), erzeugt mit `tools/draw_icons.py`.
+Code under the [MIT license](LICENSE). The cloud client and the Grind-by-Sync protocol build on [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT, © 2026 Robert Ressl); see [THIRD_PARTY_NOTICES.md](custom_components/mahlkoenig_e64_local/THIRD_PARTY_NOTICES.md). "Mahlkönig" is a trademark of the Hemro Group; "Acaia", "Bookoo", "Decent" and "DiFluid" belong to their owners. This project is not affiliated with or endorsed by any of them.
+
+**Keywords:** Mahlkönig E64 WS, Mahlkoenig, Hemro, Grind by Sync, GbS, Sync Scale alternative, Acaia Lunar, Acaia Pearl, Bookoo Themis, Decent Scale, DiFluid Microbalance, ESPHome scale, espresso grinder, coffee scale, Home Assistant, HACS.
