@@ -36,6 +36,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import DeviceInfo, E64AuthError, E64CertificateError, E64Client, E64Error
+from .cloud_coordinator import E64CloudCoordinator
 from .const import (
     CONDITION_GRACE,
     CONF_CONDITION_ENTITY,
@@ -76,6 +77,7 @@ from .const import (
     TRIGGER_POWER,
 )
 from .detector import Action, SustainedLoadDetector
+from .gbs import E64GrindBySync
 from .history_stats import ShotFilter, build_series, signature
 from .parser import DatabaseError, GrinderData, SchemaError, parse_database
 
@@ -93,6 +95,8 @@ class E64RuntimeData:
     session: aiohttp.ClientSession
     client: E64Client
     coordinator: E64Coordinator
+    cloud: E64CloudCoordinator | None = None
+    gbs: E64GrindBySync | None = None
 
 
 type E64ConfigEntry = ConfigEntry[E64RuntimeData]

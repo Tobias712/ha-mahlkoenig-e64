@@ -21,7 +21,7 @@ const VERSION = "2";
 const TEXT = {
   de: {
     title: "Kaffee",
-    noDevice: "Keine Mahlkönig E64 WS (lokal) gefunden. Ist die Integration eingerichtet?",
+    noDevice: "Keine Mahlkönig E64 WS gefunden. Ist die Integration eingerichtet?",
     currentRecipe: "Aktuelles Rezept",
     lastShot: "Letzter Shot",
     ground: "gemahlen",
@@ -65,7 +65,7 @@ const TEXT = {
   },
   en: {
     title: "Coffee",
-    noDevice: "No Mahlkönig E64 WS (local) found. Is the integration set up?",
+    noDevice: "No Mahlkönig E64 WS found. Is the integration set up?",
     currentRecipe: "Current recipe",
     lastShot: "Last shot",
     ground: "ground",
@@ -369,7 +369,7 @@ if (!window.customStrategies.some((s) => s.type === STRATEGY)) {
     strategyType: "dashboard",
     name: lang.strategyName,
     description: lang.strategyDescription,
-    documentationURL: "https://github.com/Tobias712/ha-mahlkoenig-e64-local#dashboard",
+    documentationURL: "https://github.com/Tobias712/ha-mahlkoenig-e64ws#dashboard",
   });
 }
 

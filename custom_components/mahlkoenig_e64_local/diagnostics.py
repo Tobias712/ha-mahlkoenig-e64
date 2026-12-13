@@ -9,10 +9,51 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CERT_FINGERPRINT
+from .const import CONF_CERT_FINGERPRINT, CONF_CLOUD_PASSWORD, CONF_CLOUD_USERNAME
 from .coordinator import E64ConfigEntry
 
-TO_REDACT = {CONF_PASSWORD, CONF_HOST, CONF_CERT_FINGERPRINT, "serial", "mac"}
+TO_REDACT = {
+    CONF_PASSWORD,
+    CONF_HOST,
+    CONF_CERT_FINGERPRINT,
+    CONF_CLOUD_USERNAME,
+    CONF_CLOUD_PASSWORD,
+    "serial",
+    "mac",
+}
+
+
+def _gbs(entry: E64ConfigEntry) -> dict[str, Any] | None:
+    """State of the emulated machine and the last shot."""
+    gbs = entry.runtime_data.gbs
+    if gbs is None:
+        return None
+    shot = gbs.machine.last_shot
+    return {
+        "server_running": gbs.server_running,
+        "port": gbs.port,
+        "grinder_connected": gbs.machine.connected,
+        "phase": gbs.machine.phase,
+        "target_weight_g": gbs.machine.target_weight_g,
+        "other_requests": list(gbs.recent_requests),
+        "last_shot": asdict(shot) if shot else None,
+        "last_detected": asdict(gbs.last_detected) if gbs.last_detected else None,
+    }
+
+
+def _cloud(entry: E64ConfigEntry) -> dict[str, Any] | None:
+    """Cloud status without account data: counts and the field names it returned."""
+    cloud = entry.runtime_data.cloud
+    if cloud is None:
+        return None
+    snapshot = cloud.data
+    return {
+        "last_update_success": cloud.last_update_success,
+        "slots": len(snapshot.slots) if snapshot else None,
+        "slots_with_recipe": sum(1 for s in snapshot.slots if s.recipe) if snapshot else None,
+        "recipes": len(snapshot.recipes) if snapshot else None,
+        "field_names": snapshot.raw_keys if snapshot else None,
+    }
 
 
 async def async_get_config_entry_diagnostics(
@@ -42,6 +83,8 @@ async def async_get_config_entry_diagnostics(
             else None,
             "last_update_success": coordinator.last_update_success,
         },
+        "cloud": _cloud(entry),
+        "grind_by_sync": _gbs(entry),
         "data": {
             "schema_version": data.schema_version,
             "grinds_total": data.grinds_total,

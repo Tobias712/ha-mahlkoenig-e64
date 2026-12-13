@@ -1,6 +1,6 @@
 {
   "domain": "mahlkoenig_e64_local",
-  "name": "Mahlkönig E64 WS (lokal)",
+  "name": "Mahlkönig E64 WS – Grind-by-Sync with any scale",
   "after_dependencies": [
     "recorder"
   ],
@@ -20,10 +20,10 @@
       "hostname": "mahlkoenig*"
     }
   ],
-  "documentation": "https://github.com/Tobias712/ha-mahlkoenig-e64-local",
+  "documentation": "https://github.com/Tobias712/ha-mahlkoenig-e64ws",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/Tobias712/ha-mahlkoenig-e64-local/issues",
+  "issue_tracker": "https://github.com/Tobias712/ha-mahlkoenig-e64ws/issues",
   "requirements": [],
-  "version": "0.8.6"
+  "version": "0.10.8"
 }

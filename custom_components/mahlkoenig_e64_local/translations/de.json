@@ -126,7 +126,9 @@
         "menu_options": {
           "trigger": "Auslöser für den Datenabruf",
           "recipe_names": "Rezeptnamen",
-          "shot_filter": "Statistik: Shot-Filter"
+          "shot_filter": "Statistik: Shot-Filter",
+          "cloud": "Mahlkönig-Cloud (optional, nur lesend)",
+          "gbs": "Grind-by-Sync mit Waage (Acaia u. a.)"
         }
       },
       "trigger": {
@@ -207,10 +209,45 @@
           "min_shot_time_s": "Kürzere Bezüge werden ignoriert.",
           "max_out_percent": "Shots mit mehr Getränk als dieser Anteil des Rezept-Out werden ignoriert (weiterlaufende Waage, Americano). 0 = keine Obergrenze."
         }
+      },
+      "cloud": {
+        "title": "Mahlkönig-Sync-Cloud (optional)",
+        "description": "Liest die in der App Mahlkönig Sync verwalteten Rezepte und ihre Plätze an der Mühle. Nur lesend: In der Cloud und an der Mühle wird nichts verändert. Braucht Internet; der lokale Abruf funktioniert auch ohne Cloud. E-Mail-Adresse leer lassen, um die Cloud abzuschalten. Passwort leer lassen, um das gespeicherte zu behalten.",
+        "data": {
+          "cloud_username": "E-Mail-Adresse (Konto Mahlkönig Sync)",
+          "cloud_password": "Passwort"
+        },
+        "data_description": {
+          "cloud_username": "Das Konto, mit dem du dich in der App Mahlkönig Sync anmeldest.",
+          "cloud_password": "Wird wie das Besitzer-Passwort der Mühle in Home Assistant gespeichert."
+        }
+      },
+      "gbs": {
+        "title": "Grind-by-Sync mit einer Waage in Home Assistant",
+        "description": "Home Assistant übernimmt die Rolle der Kaffeemaschine, die die Mühle abfragt (Xenia-Protokoll), und misst jeden Shot mit deiner Waage. Nach dem Shot stellt die Mühle den Mahlgrad selbst nach.\n\nAn der Mühle: Settings → Connectivity → Machine To Machine → Enable Xenia, dann unter Configuration die IP-Adresse von Home Assistant eintragen. Ein Rezept mit aktiviertem GbS verwenden; nach dem Mahlen den Drehknopf drücken und sofort den Bezug starten. Mit Timer-Entität startet die Messung auch, sobald der Timer der Waage losläuft – der Knopf ist dann nicht nötig.\n\nDer Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 s gleich bleibt. Shots bis 10 s oder über 80 s ignoriert die Mühle.",
+        "data": {
+          "gbs_enabled": "Grind-by-Sync einschalten",
+          "gbs_weight_entity": "Gewichtssensor der Waage",
+          "gbs_timer_entity": "Timer der Waage (optional)",
+          "gbs_port": "Port"
+        },
+        "data_description": {
+          "gbs_enabled": "Startet einen kleinen HTTP-Server, der nur der Mühle antwortet.",
+          "gbs_weight_entity": "Z. B. der Gewichtssensor der Acaia. Das Gewicht beim Drücken des Drehknopfs zählt als null.",
+          "gbs_timer_entity": "Z. B. „Timer läuft“ der Acaia. Wenn gesetzt, beendet das Stoppen des Timers den Shot.",
+          "gbs_port": "Die Mühle fragt immer Port 80 ab. Nur ändern, wenn Port 80 auf einen anderen Port weitergeleitet wird."
+        }
       }
     },
     "abort": {
       "no_recipes": "Noch keine Rezeptdaten – bitte den ersten Abruf abwarten."
+    },
+    "error": {
+      "cloud_invalid_auth": "Cloud-Anmeldung abgelehnt – E-Mail-Adresse und Passwort prüfen.",
+      "cloud_cannot_connect": "Die Mahlkönig-Cloud ist nicht erreichbar.",
+      "cloud_no_device": "In diesem Cloud-Konto wurde keine passende E64 gefunden.",
+      "cloud_password_missing": "Bitte das Passwort eingeben.",
+      "gbs_weight_missing": "Bitte den Gewichtssensor der Waage wählen."
     }
   },
   "selector": {
@@ -253,6 +290,14 @@
           "segment_gone": "Dieses Rezept ist nicht mehr in den Daten der Mühle."
         }
       }
+    },
+    "cloud_auth_failed": {
+      "title": "{title}: Cloud-Anmeldung abgelehnt",
+      "description": "Die Mahlkönig-Sync-Cloud lehnt die gespeicherte Anmeldung ab (Passwort geändert?). Die lokalen Daten funktionieren weiter. Anmeldung unter Konfigurieren → Mahlkönig-Cloud neu eingeben."
+    },
+    "gbs_port_in_use": {
+      "title": "{title}: Port {port} für Grind-by-Sync belegt",
+      "description": "Der Grind-by-Sync-Server konnte nicht starten, weil Port {port} von einem anderen Programm belegt ist. Die Mühle fragt immer Port 80 ab. Port freigeben oder Grind-by-Sync unter Konfigurieren abschalten."
     }
   },
   "entity": {
@@ -392,6 +437,18 @@
       },
       "last_shot_disc_distance": {
         "name": "Scheibenabstand letzter Shot"
+      },
+      "cloud_recipes": {
+        "name": "Cloud-Rezepte"
+      },
+      "grind_by_sync": {
+        "name": "Grind-by-Sync",
+        "state": {
+          "not_connected": "Mühle nicht verbunden",
+          "ready": "Bereit",
+          "running": "Shot läuft",
+          "finishing": "Shot übermittelt"
+        }
       }
     },
     "button": {

@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFl
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir, selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
@@ -25,9 +26,16 @@ from .api import (
     normalize_serial,
     serial_from_hostname,
 )
+from .cloud import CloudAuthError, CloudDeviceNotFound, CloudError, SyncCloudClient
 from .const import (
     CONF_CERT_FINGERPRINT,
+    CONF_CLOUD_PASSWORD,
+    CONF_CLOUD_USERNAME,
     CONF_CONDITION_ENTITY,
+    CONF_GBS_ENABLED,
+    CONF_GBS_PORT,
+    CONF_GBS_TIMER_ENTITY,
+    CONF_GBS_WEIGHT_ENTITY,
     CONF_KNOWN_SEGMENTS,
     CONF_MAC,
     CONF_MAX_OUT_PERCENT,
@@ -41,6 +49,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SEGMENT_NAMES,
     CONF_TRIGGER_MODE,
+    DEFAULT_GBS_PORT,
     DEFAULT_MACHINE_MIN_DURATION,
     DEFAULT_MACHINE_THRESHOLD,
     DEFAULT_MAX_OUT_PERCENT,
@@ -51,7 +60,9 @@ from .const import (
     DEFAULT_SAFETY_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    GBS_OPTION_KEYS,
     ISSUE_CERT_CHANGED,
+    ISSUE_CLOUD_AUTH,
     MAX_SAFETY_INTERVAL,
     MAX_SCAN_INTERVAL,
     MIN_SAFETY_INTERVAL,
@@ -519,7 +530,114 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to change."""
         return self.async_show_menu(
-            step_id="init", menu_options=["trigger", "recipe_names", "shot_filter"]
+            step_id="init",
+            menu_options=["trigger", "recipe_names", "shot_filter", "gbs", "cloud"],
+        )
+
+    async def async_step_gbs(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Grind-by-Sync with a scale in Home Assistant (e.g. Acaia)."""
+        options = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            enabled = bool(user_input.get(CONF_GBS_ENABLED))
+            weight = user_input.get(CONF_GBS_WEIGHT_ENTITY)
+            if enabled and not weight:
+                errors[CONF_GBS_WEIGHT_ENTITY] = "gbs_weight_missing"
+            else:
+                new = {k: v for k, v in options.items() if k not in GBS_OPTION_KEYS}
+                new[CONF_GBS_ENABLED] = enabled
+                if weight:
+                    new[CONF_GBS_WEIGHT_ENTITY] = weight
+                if user_input.get(CONF_GBS_TIMER_ENTITY):
+                    new[CONF_GBS_TIMER_ENTITY] = user_input[CONF_GBS_TIMER_ENTITY]
+                new[CONF_GBS_PORT] = int(user_input.get(CONF_GBS_PORT, DEFAULT_GBS_PORT))
+                return self.async_create_entry(data=new)
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_GBS_ENABLED, default=False): selector.BooleanSelector(),
+                vol.Optional(CONF_GBS_WEIGHT_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor", device_class="weight")
+                ),
+                vol.Optional(CONF_GBS_TIMER_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="binary_sensor")
+                ),
+                vol.Required(CONF_GBS_PORT, default=DEFAULT_GBS_PORT): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1, max=65535, step=1, mode=selector.NumberSelectorMode.BOX
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="gbs",
+            data_schema=self.add_suggested_values_to_schema(schema, dict(options)),
+            errors=errors,
+        )
+
+    async def async_step_cloud(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Optional, read-only access to the Mahlkönig Sync cloud.
+
+        An empty e-mail address switches the cloud off again. The password
+        field may stay empty to keep the stored password for the same account.
+        """
+        data = self.config_entry.data
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            username = (user_input.get(CONF_CLOUD_USERNAME) or "").strip()
+            password = user_input.get(CONF_CLOUD_PASSWORD) or ""
+            if username and not password and username == data.get(CONF_CLOUD_USERNAME):
+                password = data.get(CONF_CLOUD_PASSWORD) or ""
+            new_data = {
+                k: v for k, v in data.items() if k not in (CONF_CLOUD_USERNAME, CONF_CLOUD_PASSWORD)
+            }
+            if username and not password:
+                errors["base"] = "cloud_password_missing"
+            elif username:
+                runtime = getattr(self.config_entry, "runtime_data", None)
+                serial = runtime.coordinator.device_info.serial if runtime else None
+                client = SyncCloudClient(async_get_clientsession(self.hass), username, password)
+                try:
+                    await client.async_find_device(serial)
+                except CloudAuthError:
+                    errors["base"] = "cloud_invalid_auth"
+                except CloudDeviceNotFound:
+                    errors["base"] = "cloud_no_device"
+                except CloudError as err:
+                    _LOGGER.warning("Mahlkönig cloud not reachable: %s", err)
+                    errors["base"] = "cloud_cannot_connect"
+                else:
+                    new_data[CONF_CLOUD_USERNAME] = username
+                    new_data[CONF_CLOUD_PASSWORD] = password
+            if not errors:
+                self.hass.config_entries.async_update_entry(self.config_entry, data=new_data)
+                ir.async_delete_issue(
+                    self.hass, DOMAIN, f"{ISSUE_CLOUD_AUTH}_{self.config_entry.entry_id}"
+                )
+                # Options stay the same, so reload explicitly to apply the new data.
+                self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+                return self.async_create_entry(data=dict(self.config_entry.options))
+
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_CLOUD_USERNAME): selector.TextSelector(
+                    selector.TextSelectorConfig(
+                        type=selector.TextSelectorType.EMAIL, autocomplete="username"
+                    )
+                ),
+                vol.Optional(CONF_CLOUD_PASSWORD): selector.TextSelector(
+                    selector.TextSelectorConfig(
+                        type=selector.TextSelectorType.PASSWORD, autocomplete="current-password"
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="cloud",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {CONF_CLOUD_USERNAME: data.get(CONF_CLOUD_USERNAME, "")}
+            ),
+            errors=errors,
         )
 
     async def _finish_triggers(self, options: dict[str, Any]) -> ConfigFlowResult:
@@ -532,6 +650,7 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
                 CONF_MIN_OUT,
                 CONF_MIN_SHOT_TIME,
                 CONF_MAX_OUT_PERCENT,
+                *GBS_OPTION_KEYS,
             )
             if k in self.config_entry.options
         }

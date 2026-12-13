@@ -126,7 +126,9 @@
         "menu_options": {
           "trigger": "Download trigger",
           "recipe_names": "Recipe names",
-          "shot_filter": "Statistics: shot filter"
+          "shot_filter": "Statistics: shot filter",
+          "cloud": "Mahlkönig cloud (optional, read-only)",
+          "gbs": "Grind-by-Sync with a scale (Acaia etc.)"
         }
       },
       "trigger": {
@@ -207,10 +209,45 @@
           "min_shot_time_s": "Shots that ran shorter are ignored.",
           "max_out_percent": "Shots with more beverage than this share of the recipe's target Out are ignored (scale left running, Americano). 0 = no upper limit."
         }
+      },
+      "cloud": {
+        "title": "Mahlkönig Sync cloud (optional)",
+        "description": "Reads the recipes managed in the Mahlkönig Sync app and their slots on the grinder. Read-only: nothing is changed in the cloud or on the grinder. Needs internet; the local download keeps working without the cloud. Leave the e-mail address empty to switch the cloud off. Leave the password empty to keep the stored one.",
+        "data": {
+          "cloud_username": "E-mail address (Mahlkönig Sync account)",
+          "cloud_password": "Password"
+        },
+        "data_description": {
+          "cloud_username": "The account you use in the Mahlkönig Sync app.",
+          "cloud_password": "Stored in Home Assistant like the grinder's owner password."
+        }
+      },
+      "gbs": {
+        "title": "Grind-by-Sync with a scale in Home Assistant",
+        "description": "Home Assistant plays the espresso machine the grinder polls (Xenia protocol) and measures each shot with your scale. After the shot the grinder adjusts its grind setting itself.\n\nOn the grinder: Settings → Connectivity → Machine To Machine → Enable Xenia, then under Configuration enter the IP address of Home Assistant. Use a recipe with GbS enabled; after grinding, press the rotary knob and start the shot at once. With a timer entity the measurement also starts as soon as the scale's timer starts, so the knob press is optional.\n\nThe shot ends when the scale's timer stops or the weight stays the same for 4 s. Shots of 10 s or less or over 80 s are ignored by the grinder.",
+        "data": {
+          "gbs_enabled": "Enable Grind-by-Sync",
+          "gbs_weight_entity": "Weight sensor of the scale",
+          "gbs_timer_entity": "Timer of the scale (optional)",
+          "gbs_port": "Port"
+        },
+        "data_description": {
+          "gbs_enabled": "Starts a small HTTP server that only answers the grinder.",
+          "gbs_weight_entity": "E.g. the Acaia weight sensor. The weight at the knob press counts as zero.",
+          "gbs_timer_entity": "E.g. 'Timer running' of the Acaia. If set, stopping the timer ends the shot.",
+          "gbs_port": "The grinder always polls port 80. Change only if port 80 is forwarded to another port."
+        }
       }
     },
     "abort": {
       "no_recipes": "No recipe data yet – wait for the first download."
+    },
+    "error": {
+      "cloud_invalid_auth": "Cloud login rejected – check e-mail address and password.",
+      "cloud_cannot_connect": "The Mahlkönig cloud cannot be reached.",
+      "cloud_no_device": "No matching E64 grinder found in this cloud account.",
+      "cloud_password_missing": "Please enter the password.",
+      "gbs_weight_missing": "Choose the weight sensor of your scale."
     }
   },
   "selector": {
@@ -253,6 +290,14 @@
           "segment_gone": "This recipe is no longer in the grinder data."
         }
       }
+    },
+    "cloud_auth_failed": {
+      "title": "{title}: cloud login rejected",
+      "description": "The Mahlkönig Sync cloud rejected the stored login (password changed?). The local data keeps working. Enter the login again under Configure → Mahlkönig cloud."
+    },
+    "gbs_port_in_use": {
+      "title": "{title}: port {port} for Grind-by-Sync in use",
+      "description": "The Grind-by-Sync server could not start because port {port} is used by another program. The grinder always polls port 80. Free the port or switch Grind-by-Sync off under Configure."
     }
   },
   "entity": {
@@ -392,6 +437,18 @@
       },
       "last_shot_disc_distance": {
         "name": "Disc distance last shot"
+      },
+      "cloud_recipes": {
+        "name": "Cloud recipes"
+      },
+      "grind_by_sync": {
+        "name": "Grind-by-Sync",
+        "state": {
+          "not_connected": "Grinder not connected",
+          "ready": "Ready",
+          "running": "Shot running",
+          "finishing": "Shot reported"
+        }
       }
     },
     "button": {

@@ -19,8 +19,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import slugify
 
+from .cloud import CloudSlot
+from .const import DOMAIN
 from .coordinator import E64ConfigEntry
-from .entity import E64Entity
+from .entity import E64CloudEntity, E64Entity, device_info
+from .gbs import E64GrindBySync
 from .parser import GrinderData, type_label
 
 PARALLEL_UPDATES = 0
@@ -377,6 +380,23 @@ async def async_setup_entry(
         if named or data.is_current(group):
             entities.append(E64RecipeGroupSensor(entry, group, named))
     entities.extend(E64RecipeTypeSensor(entry, rtype) for rtype in sorted(data.type_usage))
+    optional: dict[str, SensorEntity | None] = {
+        "cloud_recipes": E64CloudRecipesSensor(entry, entry.runtime_data.cloud)
+        if entry.runtime_data.cloud is not None
+        else None,
+        "grind_by_sync": E64GbsSensor(entry, entry.runtime_data.gbs)
+        if entry.runtime_data.gbs is not None
+        else None,
+    }
+    registry = er.async_get(hass)
+    for key, entity in optional.items():
+        if entity is not None:
+            entities.append(entity)
+            continue
+        # Feature switched off: drop its sensor instead of leaving it unavailable.
+        unique_id = f"{entry.runtime_data.coordinator.device_identifier}_{key}"
+        if entity_id := registry.async_get_entity_id("sensor", DOMAIN, unique_id):
+            registry.async_remove(entity_id)
     _remove_stale_recipe_sensors(hass, entry, {e.unique_id for e in entities})
     async_add_entities(entities)
 
@@ -529,4 +549,116 @@ class E64RecipeTypeSensor(E64Entity, SensorEntity):
             "share_percent": round(100 * total / data.grinds_successful, 1)
             if data.grinds_successful
             else None,
+        }
+
+
+def _slot_attrs(slot: CloudSlot) -> dict[str, Any]:
+    # The cloud counts slots from 0 like the grinder's selected slot; the
+    # display and the rest of this integration count from 1.
+    recipe = slot.recipe
+    if recipe is None:
+        return {"slot": slot.slot + 1, "name": None}
+    return {
+        "slot": slot.slot + 1,
+        "name": recipe.name,
+        "bean": recipe.bean,
+        "type": recipe.recipe_type,
+        "mode": recipe.mode,
+        "dose_g": recipe.dose_g,
+        "grind_time_s": recipe.grind_time_s,
+        "coarseness": recipe.coarseness,
+        "yield_g": recipe.yield_g,
+        "brew_time_s": recipe.brew_time_s,
+        "brew_ratio": recipe.brew_ratio,
+    }
+
+
+class E64CloudRecipesSensor(E64CloudEntity, SensorEntity):
+    """Recipes on the grinder's slots according to the Mahlkönig Sync cloud.
+
+    State: number of slots holding a cloud recipe. The slot list with names and
+    targets is in the attributes. Read-only; nothing is written to the cloud.
+    """
+
+    _attr_translation_key = "cloud_recipes"
+    _attr_icon = "mdi:cloud-outline"
+
+    def __init__(self, entry: E64ConfigEntry, cloud: Any) -> None:
+        super().__init__(entry, cloud, "cloud_recipes")
+
+    @property
+    def native_value(self) -> int | None:
+        """Slots with a recipe."""
+        data = self.coordinator.data
+        if data is None:
+            return None
+        return sum(1 for s in data.slots if s.recipe is not None)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Slots and the number of recipes in the account."""
+        data = self.coordinator.data
+        if data is None:
+            return None
+        return {
+            "slots": [_slot_attrs(s) for s in data.slots],
+            "recipes_in_account": len(data.recipes),
+            "cloud_device_name": data.device_name,
+        }
+
+
+GBS_STATES = ["not_connected", "ready", "running", "finishing"]
+
+
+class E64GbsSensor(SensorEntity):
+    """Grind-by-Sync with a scale in Home Assistant: state of the emulated machine.
+
+    not_connected: the grinder does not poll (Xenia off or wrong address),
+    ready: waiting for the rotary knob, running: shot is being measured,
+    finishing: shot handed to the grinder. The last shot is in the attributes.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "grind_by_sync"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = GBS_STATES
+
+    def __init__(self, entry: E64ConfigEntry, gbs: E64GrindBySync) -> None:
+        self._gbs = gbs
+        self._attr_unique_id = f"{entry.runtime_data.coordinator.device_identifier}_grind_by_sync"
+        self._attr_device_info = device_info(entry)
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the machine."""
+        self.async_on_remove(self._gbs.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> str:
+        """Machine state."""
+        machine = self._gbs.machine
+        if not machine.connected:
+            return "not_connected"
+        phase = machine.phase
+        return "ready" if phase == "idle" else phase
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Server, scale and the last shot handed to the grinder."""
+        gbs = self._gbs
+        shot = gbs.machine.last_shot
+        detected = gbs.last_detected
+        return {
+            "server_running": gbs.server_running,
+            "port": gbs.port,
+            "weight_entity": gbs.weight_entity,
+            "timer_entity": gbs.timer_entity,
+            "target_weight_g": gbs.machine.target_weight_g,
+            "other_requests": list(gbs.recent_requests)[:5],
+            "last_shot_time": shot.reported_at.isoformat() if shot else None,
+            "last_shot_duration_s": shot.duration_s if shot else None,
+            "last_shot_weight_g": shot.weight_g if shot else None,
+            "last_shot_aborted": shot.aborted if shot else None,
+            "last_shot_accepted": shot.accepted_by_grinder if shot else None,
+            "last_shot_ended_by": detected.ended_by if detected else None,
         }
