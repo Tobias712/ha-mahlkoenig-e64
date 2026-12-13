@@ -60,9 +60,10 @@ STATUS_INTERVAL = timedelta(seconds=15)
 # A shot measured without a knob press can still be claimed by a knob press
 # this long after it ended ...
 LATE_KNOB_S = 120.0
-# ... and is reported this long after the press, so the grinder first sees
-# the machine serving (it polls every 2 s).
-LATE_REPORT_DELAY_S = 4.0
+# ... and is then replayed in real time: the machine shows "serving" for the
+# shot's duration before reporting it. A short replay (4 s) was stored by the
+# grinder as a valid brew but did not move the burrs.
+MIN_REPLAY_S = 4.0
 
 _TO_GRAMS = {UnitOfMass.GRAMS: 1.0, UnitOfMass.KILOGRAMS: 1000.0, UnitOfMass.OUNCES: 28.3495}
 
@@ -277,7 +278,7 @@ class E64GrindBySync:
             self.machine.report_shot(shot.duration_s, shot.weight_g)
             self._notify()
 
-        cancel = async_call_later(self.hass, LATE_REPORT_DELAY_S, _report)
+        cancel = async_call_later(self.hass, max(MIN_REPLAY_S, shot.duration_s), _report)
         self._unsubs.append(cancel)
 
     @callback
