@@ -125,7 +125,7 @@ def test_shot_ends_with_scale_timer() -> None:
     shot = d.update_timer(28.0, False)
     assert shot is not None
     assert shot.ended_by == "timer"
-    assert shot.duration_s == 28.0
+    assert shot.duration_s == 27.0  # measured from the timer start
 
 
 def test_timer_stop_without_yield_is_ignored() -> None:
@@ -173,9 +173,27 @@ def test_auto_tare_after_start_becomes_new_zero() -> None:
     assert shot.weight_g == 30.0
 
 
-def test_drop_after_yield_is_not_a_tare() -> None:
+def test_cup_lifted_after_yield_ends_shot_with_peak() -> None:
     d = ShotDetector()
     d.start(0.0, 0.0)
-    _pour(d, 0.0, 1.5, 20)  # 30 g
-    d.update_weight(21.0, -150.0)  # cup lifted
-    assert d.active
+    _pour(d, 0.0, 1.5, 20)  # 30 g, last rise at 20 s
+    shot = d.update_weight(21.0, -150.0)  # cup lifted, not a tare
+    assert shot is not None
+    assert shot.ended_by == "removed"
+    assert shot.weight_g == 30.0
+    assert shot.duration_s == 20.0
+    assert not d.active
+
+
+def test_timer_after_knob_restarts_measurement() -> None:
+    d = ShotDetector()
+    d.start(0.0, 42.4)  # knob pressed, cup on the scale
+    d.update_weight(10.0, 52.3)  # cup moved, not coffee
+    d.update_weight(36.0, 0.0)  # scale tares itself
+    d.update_timer(37.0, True)  # first drops
+    _pour(d, 37.0, 1.2, 20)
+    shot = d.update_timer(58.0, False)
+    assert shot is not None
+    assert shot.ended_by == "timer"
+    assert shot.duration_s == 21.0
+    assert shot.weight_g == 24.0

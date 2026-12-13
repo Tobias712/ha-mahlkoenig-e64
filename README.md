@@ -57,7 +57,7 @@ So far only the Acaia has been tested. Reports for other scales are welcome.
 4. **Press the rotary knob.** The grinder only accepts a shot after the knob press. With a timer entity the moment does not matter: before, during, or up to 2 minutes after the shot. If you press it after the shot, the integration replays the measured shot to the grinder in real time.
 5. The shot ends when the scale's timer stops or the weight stops rising for 4 s (the waiting time is not counted). The grinder then adjusts its grind setting.
 
-Weight is measured from the weight at the start; if the scale tares itself right after the start, that becomes the new zero. Without a result after 2 minutes the shot is reported as aborted and the grinder does not adjust. The grinder ignores shots of 10 s or less and over 80 s.
+If the knob was pressed first, time counts from the scale timer start. Weight is measured from the weight at the start; if the scale tares itself afterwards (also after the cup is put on), that becomes the new zero. Lifting the cup ends the shot with the highest weight. A yield below 50 % or above 200 % of the target weight is treated as a scale error: the shot is reported as aborted and the grinder keeps its setting. The same happens without a result after 2 minutes. The grinder ignores shots of 10 s or less and over 80 s.
 
 **Notes**
 

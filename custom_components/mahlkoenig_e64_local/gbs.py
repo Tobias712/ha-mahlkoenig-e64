@@ -60,6 +60,10 @@ STATUS_INTERVAL = timedelta(seconds=15)
 # A shot measured without a knob press can still be claimed by a knob press
 # this long after it ended ...
 LATE_KNOB_S = 120.0
+# A measured yield outside this share of the target weight is a scale error
+# (re-tare, cup lifted early, Bluetooth gap), not a shot to adjust from.
+PLAUSIBLE_MIN = 0.5
+PLAUSIBLE_MAX = 2.0
 # ... and is then replayed in real time: the machine shows "serving" for the
 # shot's duration before reporting it. A short replay (4 s) was stored by the
 # grinder as a valid brew but did not move the burrs.
@@ -342,7 +346,19 @@ class E64GrindBySync:
             # The grinder only takes a shot after its knob was pressed; keep it
             # in case the knob is pressed now.
             self._unclaimed = (shot, time.monotonic())
-        if shot.ended_by == "timeout":
+        target = self.machine.target_weight_g
+        implausible = bool(target) and not (
+            PLAUSIBLE_MIN * target <= shot.weight_g <= PLAUSIBLE_MAX * target
+        )
+        if implausible:
+            _LOGGER.warning(
+                "Grind-by-Sync: %.1f g measured for a %.0f g target, shot not "
+                "reported so the grinder keeps its setting",
+                shot.weight_g,
+                target,
+            )
+            self._unclaimed = None
+        if shot.ended_by == "timeout" or implausible:
             reported = self.machine.abort_shot()
         else:
             reported = self.machine.report_shot(shot.duration_s, shot.weight_g)
