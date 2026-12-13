@@ -30,11 +30,23 @@ from aiohttp import web
 from homeassistant.const import CONF_HOST, STATE_ON, UnitOfMass
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+    async_track_time_interval,
+)
 
 from .const import DOMAIN, ISSUE_GBS_PORT
 from .shot_detector import DetectedShot, ShotDetector
-from .xenia import MAX_BODY_BYTES, PATH_MACHINE, PATH_MAKO, ReportedShot, XeniaMachine
+from .xenia import (
+    MAX_BODY_BYTES,
+    PATH_BREWRATIO,
+    PATH_MACHINE,
+    PATH_MAKO,
+    PATH_SCRIPTS_EXECUTE,
+    ReportedShot,
+    XeniaMachine,
+)
 
 if TYPE_CHECKING:
     from .coordinator import E64ConfigEntry
@@ -45,6 +57,12 @@ POLL_PATHS = frozenset({PATH_MACHINE, PATH_MAKO})
 
 CHECK_INTERVAL = timedelta(seconds=1)
 STATUS_INTERVAL = timedelta(seconds=15)
+# A shot measured without a knob press can still be claimed by a knob press
+# this long after it ended ...
+LATE_KNOB_S = 120.0
+# ... and is reported this long after the press, so the grinder first sees
+# the machine serving (it polls every 2 s).
+LATE_REPORT_DELAY_S = 4.0
 
 _TO_GRAMS = {UnitOfMass.GRAMS: 1.0, UnitOfMass.KILOGRAMS: 1000.0, UnitOfMass.OUNCES: 28.3495}
 
@@ -87,6 +105,9 @@ class E64GrindBySync:
         self.machine = XeniaMachine()
         self.detector = ShotDetector()
         self.last_detected: DetectedShot | None = None
+        # Shot started by the scale timer, not claimed by a knob press yet.
+        self._started_by_timer = False
+        self._unclaimed: tuple[DetectedShot, float] | None = None
         self.server_running = False
         self._runner: web.AppRunner | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -222,8 +243,22 @@ class E64GrindBySync:
         was_connected = self.machine.connected
         phase_before = self.machine.phase
         answer = self.machine.handle(request.method, request.path, body)
+        if request.path.rstrip("/") == PATH_BREWRATIO:
+            # New Grind-by-Sync grind: an older unclaimed shot is stale.
+            self._unclaimed = None
+        if request.path.rstrip("/") == PATH_SCRIPTS_EXECUTE and self.detector.active:
+            # Knob pressed during a shot the scale timer started: the grinder
+            # takes this shot, nothing to keep for later.
+            self._started_by_timer = False
         if self.machine.phase == "running" and phase_before != "running":
-            self._async_shot_started()
+            unclaimed = self._unclaimed
+            self._unclaimed = None
+            if unclaimed and time.monotonic() - unclaimed[1] <= LATE_KNOB_S:
+                # Knob pressed after a shot the scale already measured: hand
+                # that shot to the grinder instead of measuring a new one.
+                self._async_report_late(unclaimed[0])
+            else:
+                self._async_shot_started()
         if not was_connected or self.machine.phase != phase_before:
             self._notify()
         return web.json_response(answer)
@@ -231,7 +266,23 @@ class E64GrindBySync:
     # -- shot measurement --------------------------------------------------------
 
     @callback
+    def _async_report_late(self, shot: DetectedShot) -> None:
+        _LOGGER.debug("Grind-by-Sync: knob pressed after the shot, reporting %s", shot)
+
+        @callback
+        def _report(_now: Any) -> None:
+            self._unsubs.remove(cancel)
+            if self.machine.phase != "running" or self.detector.active:
+                return
+            self.machine.report_shot(shot.duration_s, shot.weight_g)
+            self._notify()
+
+        cancel = async_call_later(self.hass, LATE_REPORT_DELAY_S, _report)
+        self._unsubs.append(cancel)
+
+    @callback
     def _async_shot_started(self, *, timer_running: bool = False) -> None:
+        self._started_by_timer = timer_running
         weight = _grams(self.hass.states.get(self.weight_entity))
         self.detector.start(time.monotonic(), weight, timer_running=timer_running)
         if self._check_unsub is None:
@@ -286,6 +337,10 @@ class E64GrindBySync:
     def _async_finish(self, shot: DetectedShot) -> None:
         self._stop_checks()
         self.last_detected = shot
+        if self._started_by_timer and shot.ended_by != "timeout":
+            # The grinder only takes a shot after its knob was pressed; keep it
+            # in case the knob is pressed now.
+            self._unclaimed = (shot, time.monotonic())
         if shot.ended_by == "timeout":
             reported = self.machine.abort_shot()
         else:
