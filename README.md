@@ -187,7 +187,7 @@ Grind-by-Sync stellt den Mahlgrad nach jedem Shot anhand von Extraktionszeit und
 **Einrichten**
 
 1. *Konfigurieren → Grind-by-Sync mit Waage*: einschalten, Gewichtssensor der Waage wählen, optional ihren Timer (bei der Acaia „Timer läuft“).
-2. An der Mühle: *Settings → Connectivity → Machine To Machine → Enable Xenia*, unter *Configuration* die **IP-Adresse von Home Assistant** eintragen. Der Sensor **Grind-by-Sync** wechselt nach wenigen Sekunden auf „Bereit“.
+2. An der Mühle: *Settings → Connectivity → Machine To Machine* → **Enable Cloud Device ausschalten** (sonst ist Xenia gesperrt) → **Enable Xenia** einschalten und die **IP-Adresse von Home Assistant von Hand** eintragen (der Xenia-Scan der Mühle findet Home Assistant nicht). Der Sensor **Grind-by-Sync** wechselt nach wenigen Sekunden auf „Bereit“.
 3. Ein Rezept mit aktiviertem GbS verwenden (blaues Ketten-Symbol).
 
 **Ablauf:** Mahlen → Drehknopf drücken → sofort den Bezug starten. Ab dem Drücken misst die Integration. Ist ein Timer der Waage eingetragen, reicht es auch, den Bezug einfach an der Maschine zu starten: Sobald der Timer der Waage losläuft (bei der Acaia automatisch beim ersten Tropfen), beginnt die Messung, und die Mühle sieht einen laufenden Bezug. Die Tasse vorher auf die Waage stellen und tarieren lassen. Der Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 Sekunden lang nicht mehr steigt; diese Wartezeit zählt nicht mit. Gewogen wird ab dem Gewicht beim Start; tariert die Waage direkt danach, gilt der neue Wert als null. Kommt nach 2 Minuten kein Ergebnis, wird der Shot als abgebrochen gemeldet und die Mühle verstellt nichts. Shots bis 10 s oder über 80 s ignoriert die Mühle ohnehin.
@@ -195,7 +195,10 @@ Grind-by-Sync stellt den Mahlgrad nach jedem Shot anhand von Extraktionszeit und
 **Hinweise**
 
 - Die Mühle fragt immer **Port 80** von Home Assistant ab (HTTP, alle 2 s). Ist Port 80 belegt, meldet die Integration das in den Reparaturen. Der Server antwortet nur der Mühle (IP-Adresse aus der Einrichtung) und keinen Browsern.
-- Ob Xenia und die Sync Scale gleichzeitig nutzbar sind, ist nicht geprüft.
+- **Nach einem Neustart von Home Assistant** fragt die Mühle oft nicht wieder an (Sensor bleibt „Nicht verbunden“). Dann an der Mühle Xenia aus- und einschalten, notfalls die Mühle neu starten.
+- Die Mühle schickt ihr Zielgewicht und regelt nur nach einem **erfolgreichen GbS-Mahlvorgang** nach. Siebträger erst abnehmen, wenn die Mühle fertig ist. Danach fordert sie zum Drücken des Drehknopfs auf.
+- Xenia und die Sync Scale schließen sich an der Mühle aus („Enable Cloud Device“ muss aus sein).
+- Getestet am 13.12.2026 mit Acaia (Timer-Start): Mühle übernahm 24,1 g / 38 s bei Ziel 24 g / 22 s und stellte gröber.
 - Die Waage braucht eine stabile Bluetooth-Verbindung zu Home Assistant (ggf. über einen Bluetooth-Proxy in der Nähe).
 - Protokoll nach [ressl/mahlkoenig-e64-ws](https://github.com/ressl/mahlkoenig-e64-ws) (MIT) und [gbs-anywhere](https://github.com/Skamba/gbs-anywhere).
 
