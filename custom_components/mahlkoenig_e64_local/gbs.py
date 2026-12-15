@@ -201,6 +201,13 @@ class E64GrindBySync:
             async_track_state_change_event(self.hass, entities, self._async_scale_changed)
         )
 
+    @callback
+    def set_manual_power(self, on: bool) -> None:
+        """Xenia switch of the integration (used when no machine entity is set)."""
+        if not self.machine_entity:
+            self.machine.powered = on
+            self._notify()
+
     def _update_powered(self) -> None:
         # Only an explicit "off" switches the Xenia off; unknown or unavailable
         # (e.g. a sleepy plug) keeps it on so Grind-by-Sync is never blocked.

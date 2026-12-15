@@ -59,7 +59,10 @@ So far only the Acaia has been tested. Reports for other scales are welcome.
 
 If the knob was pressed first, time counts from the scale timer start. Weight is measured from the weight at the start; if the scale tares itself afterwards (also after the cup is put on), that becomes the new zero. Lifting the cup ends the shot with the highest weight. A yield below 50 % or above 200 % of the target weight is treated as a scale error: the shot is reported as aborted and the grinder keeps its setting. The same happens without a result after 2 minutes. The grinder ignores shots of 10 s or less and over 80 s.
 
-**Espresso machine on/off (optional):** Without it, the emulated Xenia tells the grinder it is ready around the clock. Pick the machine's smart plug or switch and it reports "off" while that entity is off. Unknown or unavailable counts as on, so Grind-by-Sync is never blocked.
+**Grinder standby – espresso machine on/off:** Without further setup the emulated Xenia tells the grinder it is ready around the clock, which may keep the grinder awake. Two ways to avoid that:
+
+- **With a smart plug on the machine:** in the Grind-by-Sync dialog pick its switch under "Espresso machine on/off". While it is off, the Xenia reports "off". Unknown or unavailable counts as on, so Grind-by-Sync is never blocked.
+- **Without a smart plug:** leave the field empty. The integration then adds the switch **"Xenia"** (on by default). Switch it by hand, on a dashboard or with an automation, e.g. off at night and on in the morning. No extra helper is needed.
 
 **Notes**
 

@@ -224,7 +224,7 @@
       },
       "gbs": {
         "title": "Grind-by-Sync with a scale in Home Assistant",
-        "description": "Home Assistant plays the espresso machine the grinder polls (Xenia protocol) and measures each shot with your scale. After the shot the grinder adjusts its grind setting itself.\n\nOn the grinder: Settings → Connectivity → Machine To Machine → Enable Xenia, then under Configuration enter the IP address of Home Assistant. Use a recipe with GbS enabled; after grinding, press the rotary knob and start the shot at once. With a timer entity the measurement also starts as soon as the scale's timer starts, so the knob press is optional.\n\nThe shot ends when the scale's timer stops or the weight stays the same for 4 s. Shots of 10 s or less or over 80 s are ignored by the grinder.",
+        "description": "Home Assistant plays the espresso machine the grinder polls (Xenia protocol) and measures each shot with your scale. After the shot the grinder adjusts its grind setting itself.\n\nOn the grinder: Settings → Connectivity → Machine To Machine → Enable Xenia, then under Configuration enter the IP address of Home Assistant. Use a recipe with GbS enabled; after grinding, press the rotary knob and start the shot at once. With a timer entity the measurement also starts as soon as the scale's timer starts, so the knob press is optional.\n\nThe shot ends when the scale's timer stops or the weight stays the same for 4 s. Shots of 10 s or less or over 80 s are ignored by the grinder.\n\nStandby: without further setup the emulated Xenia reports a ready machine around the clock, which may keep the grinder awake. Choose the machine's smart plug below, or leave it empty and use the switch 'Xenia' of this integration.",
         "data": {
           "gbs_enabled": "Enable Grind-by-Sync",
           "gbs_weight_entity": "Weight sensor of the scale",
@@ -236,7 +236,7 @@
           "gbs_enabled": "Starts a small HTTP server that only answers the grinder.",
           "gbs_weight_entity": "E.g. the Acaia weight sensor. The weight at the knob press counts as zero.",
           "gbs_timer_entity": "E.g. 'Timer running' of the Acaia. If set, stopping the timer ends the shot.",
-          "gbs_machine_entity": "E.g. the smart plug of the machine. While it is off, the emulated Xenia reports 'off' to the grinder instead of 'ready'.",
+          "gbs_machine_entity": "E.g. the smart plug of the machine. While it is off, the emulated Xenia reports 'off' to the grinder instead of 'ready', so the grinder can go to standby. Without a smart plug leave this empty: the integration then adds the switch 'Xenia', which you can switch by hand, on a dashboard or with an automation.",
           "gbs_port": "The grinder always polls port 80. Change only if port 80 is forwarded to another port."
         }
       }
@@ -456,6 +456,11 @@
     "button": {
       "refresh": {
         "name": "Fetch data now"
+      }
+    },
+    "switch": {
+      "xenia": {
+        "name": "Xenia"
       }
     }
   },
