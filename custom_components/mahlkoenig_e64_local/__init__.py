@@ -24,6 +24,7 @@ from .const import (
     CONF_CLOUD_PASSWORD,
     CONF_CLOUD_USERNAME,
     CONF_GBS_ENABLED,
+    CONF_GBS_MACHINE_ENTITY,
     CONF_GBS_PORT,
     CONF_GBS_TIMER_ENTITY,
     CONF_GBS_WEIGHT_ENTITY,
@@ -134,6 +135,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: E64ConfigEntry) -> bool:
             port=int(entry.options.get(CONF_GBS_PORT, DEFAULT_GBS_PORT)),
             weight_entity=entry.options[CONF_GBS_WEIGHT_ENTITY],
             timer_entity=entry.options.get(CONF_GBS_TIMER_ENTITY) or None,
+            machine_entity=entry.options.get(CONF_GBS_MACHINE_ENTITY) or None,
         )
         await gbs.async_start()
         entry.runtime_data.gbs = gbs

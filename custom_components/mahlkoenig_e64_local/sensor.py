@@ -653,6 +653,8 @@ class E64GbsSensor(SensorEntity):
             "port": gbs.port,
             "weight_entity": gbs.weight_entity,
             "timer_entity": gbs.timer_entity,
+            "machine_entity": gbs.machine_entity,
+            "xenia_reports_on": gbs.machine.powered,
             "target_weight_g": gbs.machine.target_weight_g,
             "other_requests": list(gbs.recent_requests)[:5],
             "last_shot_time": shot.reported_at.isoformat() if shot else None,

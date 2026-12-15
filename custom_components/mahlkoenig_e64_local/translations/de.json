@@ -229,12 +229,14 @@
           "gbs_enabled": "Grind-by-Sync einschalten",
           "gbs_weight_entity": "Gewichtssensor der Waage",
           "gbs_timer_entity": "Timer der Waage (optional)",
+          "gbs_machine_entity": "Kaffeemaschine an/aus (optional)",
           "gbs_port": "Port"
         },
         "data_description": {
           "gbs_enabled": "Startet einen kleinen HTTP-Server, der nur der Mühle antwortet.",
           "gbs_weight_entity": "Z. B. der Gewichtssensor der Acaia. Das Gewicht beim Drücken des Drehknopfs zählt als null.",
           "gbs_timer_entity": "Z. B. „Timer läuft“ der Acaia. Wenn gesetzt, beendet das Stoppen des Timers den Shot.",
+          "gbs_machine_entity": "Z. B. der Zwischenstecker der Maschine. Solange er aus ist, meldet die emulierte Xenia der Mühle „aus“ statt „bereit“.",
           "gbs_port": "Die Mühle fragt immer Port 80 ab. Nur ändern, wenn Port 80 auf einen anderen Port weitergeleitet wird."
         }
       }

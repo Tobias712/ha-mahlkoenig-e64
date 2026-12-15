@@ -59,6 +59,8 @@ So far only the Acaia has been tested. Reports for other scales are welcome.
 
 If the knob was pressed first, time counts from the scale timer start. Weight is measured from the weight at the start; if the scale tares itself afterwards (also after the cup is put on), that becomes the new zero. Lifting the cup ends the shot with the highest weight. A yield below 50 % or above 200 % of the target weight is treated as a scale error: the shot is reported as aborted and the grinder keeps its setting. The same happens without a result after 2 minutes. The grinder ignores shots of 10 s or less and over 80 s.
 
+**Espresso machine on/off (optional):** Without it, the emulated Xenia tells the grinder it is ready around the clock. Pick the machine's smart plug or switch and it reports "off" while that entity is off. Unknown or unavailable counts as on, so Grind-by-Sync is never blocked.
+
 **Notes**
 
 - The grinder always polls **port 80** of Home Assistant (HTTP, every 2 s). If port 80 is in use, the integration raises a repair issue. The server only answers the grinder (IP address from the setup) and refuses browsers.

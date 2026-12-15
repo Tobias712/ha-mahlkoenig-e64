@@ -100,11 +100,13 @@ CONF_GBS_ENABLED: Final = "gbs_enabled"
 CONF_GBS_WEIGHT_ENTITY: Final = "gbs_weight_entity"
 CONF_GBS_TIMER_ENTITY: Final = "gbs_timer_entity"
 CONF_GBS_PORT: Final = "gbs_port"
+CONF_GBS_MACHINE_ENTITY: Final = "gbs_machine_entity"
 DEFAULT_GBS_PORT: Final = 80
 GBS_OPTION_KEYS: Final = (
     CONF_GBS_ENABLED,
     CONF_GBS_WEIGHT_ENTITY,
     CONF_GBS_TIMER_ENTITY,
     CONF_GBS_PORT,
+    CONF_GBS_MACHINE_ENTITY,
 )
 ISSUE_GBS_PORT: Final = "gbs_port_in_use"
