@@ -197,3 +197,20 @@ def test_timer_after_knob_restarts_measurement() -> None:
     assert shot.ended_by == "timer"
     assert shot.duration_s == 21.0
     assert shot.weight_g == 24.0
+
+
+def test_machine_switched_off_reports_off() -> None:
+    clock = Clock()
+    m = XeniaMachine(clock=clock)
+    m.powered = False
+    assert m.handle("GET", PATH_MAKO, None)["MA_STATUS"] == 0
+    m.powered = True
+    assert m.handle("GET", PATH_MAKO, None)["MA_STATUS"] == 1
+
+
+def test_running_shot_ignores_powered_flag() -> None:
+    clock = Clock()
+    m = XeniaMachine(clock=clock)
+    m.powered = False
+    m.handle("POST", PATH_SCRIPTS_EXECUTE, {"ID": 9})
+    assert m.handle("GET", PATH_MAKO, None)["MA_STATUS"] == 3

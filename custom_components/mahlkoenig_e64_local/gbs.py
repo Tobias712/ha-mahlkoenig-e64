@@ -101,12 +101,14 @@ class E64GrindBySync:
         port: int,
         weight_entity: str,
         timer_entity: str | None,
+        machine_entity: str | None = None,
     ) -> None:
         self.hass = hass
         self.entry = entry
         self.port = port
         self.weight_entity = weight_entity
         self.timer_entity = timer_entity
+        self.machine_entity = machine_entity
         self.machine = XeniaMachine()
         self.detector = ShotDetector()
         self.last_detected: DetectedShot | None = None
@@ -187,10 +189,35 @@ class E64GrindBySync:
         self._unsubs.append(
             async_track_time_interval(self.hass, self._async_status_tick, STATUS_INTERVAL)
         )
+        if self.machine_entity:
+            self._update_powered()
+            self._unsubs.append(
+                async_track_state_change_event(
+                    self.hass, [self.machine_entity], self._async_machine_changed
+                )
+            )
         entities = [self.weight_entity] + ([self.timer_entity] if self.timer_entity else [])
         self._unsubs.append(
             async_track_state_change_event(self.hass, entities, self._async_scale_changed)
         )
+
+    @callback
+    def set_manual_power(self, on: bool) -> None:
+        """Xenia switch of the integration (used when no machine entity is set)."""
+        if not self.machine_entity:
+            self.machine.powered = on
+            self._notify()
+
+    def _update_powered(self) -> None:
+        # Only an explicit "off" switches the Xenia off; unknown or unavailable
+        # (e.g. a sleepy plug) keeps it on so Grind-by-Sync is never blocked.
+        state = self.hass.states.get(self.machine_entity) if self.machine_entity else None
+        self.machine.powered = state is None or state.state != "off"
+
+    @callback
+    def _async_machine_changed(self, _event: Event[EventStateChangedData]) -> None:
+        self._update_powered()
+        self._notify()
 
     async def async_stop(self) -> None:
         """Stop everything."""

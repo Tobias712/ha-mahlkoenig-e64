@@ -206,6 +206,11 @@ Getestet ist bisher nur die Acaia; Rückmeldungen zu anderen Waagen sind willkom
 
 **Ablauf:** Mahlen → Drehknopf drücken → sofort den Bezug starten. Ab dem Drücken misst die Integration. Ist ein Timer der Waage eingetragen, reicht es auch, den Bezug einfach an der Maschine zu starten: Sobald der Timer der Waage losläuft (bei der Acaia automatisch beim ersten Tropfen), beginnt die Messung, und die Mühle sieht einen laufenden Bezug. Die Tasse vorher auf die Waage stellen und tarieren lassen. Der Shot endet, wenn der Timer der Waage stoppt oder das Gewicht 4 Sekunden lang nicht mehr steigt; diese Wartezeit zählt nicht mit. Wurde der Knopf vorher gedrückt, zählt die Zeit ab dem Start des Waagen-Timers. Gewogen wird ab dem Gewicht beim Start; tariert die Waage danach (auch nach dem Aufstellen der Tasse), gilt der neue Wert als null. Wird die Tasse abgehoben, endet der Shot mit dem höchsten Gewicht. Liegt das gemessene Gewicht unter 50 % oder über 200 % des Zielgewichts, ist das ein Messfehler der Waage: Der Shot wird als abgebrochen gemeldet und die Mühle verstellt nichts. Das gilt auch, wenn nach 2 Minuten kein Ergebnis kommt. Shots bis 10 s oder über 80 s ignoriert die Mühle ohnehin.
 
+**Standby der Mühle – Kaffeemaschine an/aus:** Ohne weitere Angabe meldet die emulierte Xenia der Mühle rund um die Uhr „bereit“. Das kann die Mühle wach halten. Zwei Wege, das zu vermeiden:
+
+- **Mit Zwischenstecker an der Maschine:** Im Grind-by-Sync-Dialog unter „Kaffeemaschine an/aus“ den Schalter des Zwischensteckers wählen (z. B. `switch.schalter_kaffee`). Ist er aus, meldet die Xenia „aus“. Unbekannt oder nicht verfügbar zählt als an, damit Grind-by-Sync nie blockiert wird.
+- **Ohne Zwischenstecker:** Das Feld leer lassen. Die Integration legt dann den Schalter **„Xenia“** an (Standard: an). Ihn von Hand, im Dashboard oder per Automation schalten, z. B. abends aus und morgens an, oder zusammen mit der Maschine, wenn sie anders in Home Assistant eingebunden ist. Ein eigener Helfer ist nicht nötig.
+
 **Hinweise**
 
 - Die Mühle fragt immer **Port 80** von Home Assistant ab (HTTP, alle 2 s). Ist Port 80 belegt, meldet die Integration das in den Reparaturen. Der Server antwortet nur der Mühle (IP-Adresse aus der Einrichtung) und keinen Browsern.

@@ -110,6 +110,9 @@ class XeniaMachine:
         self.target_weight_g: float | None = None
         self.last_poll: float | None = None
         self.last_shot: ReportedShot | None = None
+        # False while the real espresso machine is switched off: the grinder then
+        # sees the Xenia as off (MA_STATUS 0) and can go to standby.
+        self.powered = True
 
     # -- state -------------------------------------------------------------
 
@@ -206,7 +209,7 @@ class XeniaMachine:
         }
 
     def mako(self) -> dict[str, Any]:
-        """GET /api/v2/mako: always a ready, heated machine with a full tank."""
+        """GET /api/v2/mako: a ready, heated machine with a full tank, or off."""
         phase = self.phase
         if phase == "running":
             status = MachineStatus.ACTIVE_SERVING
@@ -221,7 +224,7 @@ class XeniaMachine:
             time_ms = self._final_ms
             volume = self._final_weight
         else:
-            status = MachineStatus.ON
+            status = MachineStatus.ON if self.powered else MachineStatus.OFF
             extraction = EXTRACTION_IDLE
             time_ms = 0
             volume = 0.0

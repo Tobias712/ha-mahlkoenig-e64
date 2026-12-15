@@ -33,6 +33,7 @@ from .const import (
     CONF_CLOUD_USERNAME,
     CONF_CONDITION_ENTITY,
     CONF_GBS_ENABLED,
+    CONF_GBS_MACHINE_ENTITY,
     CONF_GBS_PORT,
     CONF_GBS_TIMER_ENTITY,
     CONF_GBS_WEIGHT_ENTITY,
@@ -550,6 +551,8 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
                     new[CONF_GBS_WEIGHT_ENTITY] = weight
                 if user_input.get(CONF_GBS_TIMER_ENTITY):
                     new[CONF_GBS_TIMER_ENTITY] = user_input[CONF_GBS_TIMER_ENTITY]
+                if user_input.get(CONF_GBS_MACHINE_ENTITY):
+                    new[CONF_GBS_MACHINE_ENTITY] = user_input[CONF_GBS_MACHINE_ENTITY]
                 new[CONF_GBS_PORT] = int(user_input.get(CONF_GBS_PORT, DEFAULT_GBS_PORT))
                 return self.async_create_entry(data=new)
 
@@ -561,6 +564,11 @@ class E64OptionsFlow(_TriggerSteps, OptionsFlowWithReload):
                 ),
                 vol.Optional(CONF_GBS_TIMER_ENTITY): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="binary_sensor")
+                ),
+                vol.Optional(CONF_GBS_MACHINE_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain=["switch", "binary_sensor", "input_boolean"]
+                    )
                 ),
                 vol.Required(CONF_GBS_PORT, default=DEFAULT_GBS_PORT): selector.NumberSelector(
                     selector.NumberSelectorConfig(
